@@ -10,7 +10,9 @@ EM_JS(int,js_w,(void),{return innerWidth|0;});
 EM_JS(int,js_h,(void),{return innerHeight|0;});
 EM_JS(int,js_measure,(const unsigned short*s,int n,int h,int wt),{return PH.measure(String.fromCharCode(...HEAPU16.subarray(s>>1,(s>>1)+n)),h,wt);});
 EM_JS(void,js_glyphs,(const unsigned short*s,int n,int h,int wt,int w,int rows,unsigned char*out),{PH.glyphs(String.fromCharCode(...HEAPU16.subarray(s>>1,(s>>1)+n)),h,wt,w,rows,out);});
-EM_JS(void,js_snd,(int ch,const short*p,int n,int loop),{PH.write(ch,HEAP16.slice(p>>1,(p>>1)+n),loop);});
+EM_JS(void,js_snd,(int ch,const short*p,int n,int loop),{
+  PH.write(ch, HEAP16.slice(arguments[1] >> 1, (arguments[1] >> 1) + arguments[2]), arguments[3]);
+});
 EM_JS(void,js_ctl,(int ch,int op,double v),{PH.ctl(ch,op,v);});
 EM_ASYNC_JS(void,js_present,(const uint32_t*p,int w,int h),{PH.present(p,w,h);await new Promise(r=>requestAnimationFrame(r));});
 #define now_ms emscripten_get_now
