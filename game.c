@@ -89,7 +89,7 @@ static float A=1.f,ppx,ppy,lsx,lsy;
 static HDC mdc;static HBITMAP bbm;
 static char L[LH][LW+1];
 static float px,py,vx,vy;static int onground,face=1,score,total,dead,won,tick,mute,state,cur,sel,unl=1,best[10],vol=7,winT,banner,volT;
-typedef struct{float x,y,vx,x0,y0,ox,oy;int alive,type,t;}E;static E en[64];static int ne;
+typedef struct{float x,y,vx,x0,y0,ox,oy;int alive,type,t,fall;float fvy;}E;static E en[64];static int ne;
 typedef struct{float x,y,w,x0,x1,dx,sp,ox;}MP;static MP mp[24];static int nmp,standing=-1;
 typedef struct{float x,y,vx,vy,ox,oy;int life,arc;}Pj;static Pj pj[24];
 typedef struct{float x,y,ox,oy;int t;}FG;static FG fg[96];
@@ -361,15 +361,16 @@ static void gen(int lv){
  for(int i=0;i<3;i++)L[12][270+i*2]='o';
  for(int c=14;c<262;c+=7+rnd(5)-d/3)if(flatc(c-3,c+3))addEn(c,(rnd(100)<d*4)?2:0,lv);
  for(int k=0;k<d/3;k++)addEn(272+k*7,0,lv);
+ if(lv==2||lv==6||lv==7)for(int i=0;i<ne;i++)if(en[i].type==2&&en[i].x0>=230*TS){en[i]=en[--ne];i--;}
  total=0;for(int y=0;y<LH;y++)for(int c=0;c<LW;c++)if(L[y][c]=='o')total++;}
 static void reset(void){gen(cur);memset(pt,0,sizeof pt);memset(pj,0,sizeof pj);memset(fg,0,sizeof fg);
  php=1+up[0];pinv=0;dj=1;gain=0;mobc=0;lives=5;chkr=-1;standing=-1;cpT=0;
  px=64;py=13*TS-28;vx=vy=0;face=1;score=0;dead=0;won=0;winT=0;banner=0;
  B*b=&bs;memset(b,0,sizeof*b);b->type=bossid(cur);b->kind=BK[b->type];b->hp=b->mhp=bosshp(cur);b->x=(float)(BR*TS-48-60);b->y=(float)(b->kind==3?356:372);b->vx=-1;b->alive=1;
- b->spd=fminf(BS[b->type]*1.3f+0.05f*cur,3.2f);b->ft=120;hcharge=up[7];planUsed=0;haveSafe=0;memset(fxs,0,sizeof fxs);memset(pf,0,sizeof pf);snapshot();}
+ b->spd=fminf(BS[b->type]*1.3f+0.05f*cur,3.2f);b->ft=cur==7?180:120;hcharge=up[7];planUsed=0;haveSafe=0;memset(fxs,0,sizeof fxs);memset(pf,0,sizeof pf);snapshot();}
 static void respawn(void){php=1+up[0];pinv=90;dj=1;vx=vy=0;standing=-1;memset(pj,0,sizeof pj);memset(fg,0,sizeof fg);
  px=(chkr>=0)?(float)(chkc[chkr]*TS+4):64.f;py=13*TS-28;dead=0;
- B*b=&bs;if(b->alive&&b->awake){b->awake=0;b->hp=b->mhp;b->x=(float)(BR*TS-48-60);b->vx=-1;b->inv=0;b->t=0;b->ft=120;}haveSafe=0;snapshot();}
+ B*b=&bs;if(b->alive&&b->awake){b->awake=0;b->hp=b->mhp;b->x=(float)(BR*TS-48-60);b->vx=-1;b->inv=0;b->t=0;b->ft=cur==7?180:120;}haveSafe=0;snapshot();}
 static void startlevel(int n){cur=n;theme(n);reset();setmusic(n);state=ST_PLAY;mclick=0;}
 static void kill(void){if(dead||devOn)return;dead=1;play(S_DIE);emit(px+12,py+14,30,RGB(90,160,255));}
 static void hurt(void){if(pinv>0||dead||devOn)return;if(--php<=0){php=0;kill();return;}pinv=80;vy=-6;play(S_HURT);emit(px+12,py+14,10,RGB(255,90,90));}
@@ -400,7 +401,7 @@ static void bossupd(void){B*b=&bs;if(!b->alive)return;
  if(b->x<lo){b->x=lo;dir=1;}if(b->x>hi){b->x=hi;dir=-1;}b->vx=dir;
  if(b->kind==1){if(b->y>=372&&b->t%70==0)b->vy=-9.5f;b->vy+=0.5f;b->y+=b->vy;if(b->y>=372){b->y=372;b->vy=0;}}
  else if(b->kind==3)b->y=356+sinf(b->t*.07f)*16;else b->y=372;
- if(--b->ft<=0){int iv=150-9*cur-(b->mhp-b->hp)*3;if(iv<48)iv=48;b->ft=iv;int n=1+(cur>=4)+(cur>=8);
+ if(--b->ft<=0){int iv=150-9*cur-(b->mhp-b->hp)*3;if(iv<48)iv=48;if(cur==2)iv=iv*3/2;if(cur==7)iv=180;b->ft=iv;int n=1+(cur>=4)+(cur>=8);
   for(int k=0;k<n;k++)for(int q=0;q<24;q++)if(pj[q].life<=0){Pj*p=&pj[q];p->x=b->x+24;p->y=b->y+20;float sd=px>b->x?1.f:-1.f;
    p->vx=sd*(2.6f+0.15f*cur)*(1.f-0.18f*k);p->arc=(b->kind!=3);p->vy=p->arc?-5.5f-k*1.5f:(k-(n-1)*.5f)*0.9f;p->life=300;p->ox=p->x;p->oy=p->y;break;}
   play(S_STOMP);}
@@ -441,8 +442,11 @@ static void updplay(void){
  for(int k=0;k<3;k++)if(chkr<k&&px>chkc[k]*TS){chkr=k;cpT=100;play(S_GEM);emit(px+12,py,14,RGB(120,255,140));}
  for(int i=0;i<ne;i++){E*e=&en[i];if(!e->alive)continue;e->t++;
   if(e->type==1){e->x+=e->vx;if(fabsf(e->x-e->x0)>90)e->vx=-e->vx;e->y=e->y0+sinf(e->t*.06f)*26;}
-  else{float nx=e->x+e->vx;int ahead=(int)((e->vx>0?nx+28:nx)/TS);
-   if(solid(ahead,(int)((e->y+8)/TS))||!solid(ahead,(int)((e->y+22)/TS)))e->vx=-e->vx;else e->x=nx;}
+  else{float nx=e->x+e->vx;int ahead=(int)((e->vx>0?nx+28:nx)/TS);int wall=solid(ahead,(int)((e->y+8)/TS)),pit=!solid(ahead,(int)((e->y+22)/TS));
+   /* шипастый моб у края ямы с шансом 50% идёт дальше и падает */
+   if(!e->fall&&e->type==2&&pit&&!wall&&rand()%2)e->fall=1;
+   if(e->fall){if(!wall)e->x=nx;if(!solid((int)((e->x+14)/TS),(int)((e->y+22)/TS))){e->fvy+=0.5f;e->y+=e->fvy;if(e->y>LH*TS){e->alive=0;continue;}}}
+   else if(wall||pit)e->vx=-e->vx;else e->x=nx;}
   if(px+24>e->x&&px<e->x+28&&py+28>e->y&&py<e->y+20){
    int top=(vy>0&&py+28<e->y+14);
    if(top&&(e->type!=2||hcharge>0)){if(e->type==2)hcharge--;float ex=e->x+14,ey=e->y+10;killEn(e);vy=-8;if(up[8])waveAt(ex,ey,90.f+55.f*up[8]);}
@@ -461,6 +465,7 @@ static void updplay(void){
 #define CX(i) (MOX+36+((i)%5)*116)
 #define CY(i) (MOY+96+((i)/5)*112)
 #define RY(i) (MOY+92+(i)*44)
+static int pressT,pressDy;
 static int inr(int x,int y,int w,int h){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
 static int bw(int i){int m=modes[i];return m==0?106:m==1920?96:m==200?86:78;}
 static int sbx(int i){int x=MOX+170;for(int k=0;k<i;k++)x+=bw(k)+6;return x;}
@@ -663,6 +668,7 @@ static void ttxt(HDC d,HFONT f,int cx,int y,const wchar_t*t,COLORREF c,COLORREF 
  for(int a=-th;a<=th;a+=th)for(int b=-th;b<=th;b+=th)if(a||b)TextOutW(d,cx+a,y+b,t,(int)wcslen(t));
  SetTextColor(d,c);TextOutW(d,cx,y,t,(int)wcslen(t));SetTextAlign(d,TA_LEFT);}
 static void btn(HDC d,int x,int y,int w,int h,const wchar_t*t,int sl,int prim){
+ pressDy=((mdown||pressT>0)&&inr(x,y,w,h))?2:0;if(pressDy){x+=1;y+=2;w-=2;h-=2;}
  rect(d,x,y,w,h,sl?RGB(255,215,0):RGB(95,110,150));
  rect(d,x+2,y+2,w-4,h-4,(prim&&sl)?RGB(50,120,230):sl?RGB(70,100,175):RGB(46,60,96));
  rect(d,x+2,y+h-5,w-4,3,(prim&&sl)?RGB(35,90,190):RGB(34,45,76));
@@ -783,8 +789,8 @@ static void drawtitle(HDC d){drawbg(d);int top=MOY,cx=VW/2;
  for(int i=0;i<7;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);int sl=(i==tfocus);
   if(i<3)btn(d,x,y,w,h,lb[i],sl,i==0);
   else if(i==3)btn(d,x,y,w,h,L"Магазин",sl,1);
-  else if(i==6){btn(d,x,y,w,h,L"",sl,1);ctext(d,fS,x+w/2,y+2,L"Настройка игры",RGB(255,255,255));ctext(d,fS,x+w/2,y+19,L"в ТГ канале",RGB(255,255,255));}
-  else{btn(d,x,y,w,h,L"",sl,1);if(i==4)clefIcon(d,x+13,y+4,RGB(255,255,255));else gearIcon(d,x+w/2,y+h/2,17,RGB(255,255,255),sl?RGB(70,100,175):RGB(46,60,96));}}
+  else if(i==6){btn(d,x,y,w,h,L"",sl,1);y+=pressDy;ctext(d,fS,x+w/2,y+2,L"Настройка игры",RGB(255,255,255));ctext(d,fS,x+w/2,y+19,L"в ТГ канале",RGB(255,255,255));}
+  else{btn(d,x,y,w,h,L"",sl,1);y+=pressDy;if(i==4)clefIcon(d,x+13,y+4,RGB(255,255,255));else gearIcon(d,x+w/2,y+h/2,17,RGB(255,255,255),sl?RGB(70,100,175):RGB(46,60,96));}}
  drawcoins(d);
  ctext(d,fX,VW/2,top+460,L"Стрелки — выбор · Enter — подтвердить · мышь",RGB(170,180,215));}
 static void drawmenu(HDC d){drawbg(d);wchar_t b[128];
@@ -861,12 +867,12 @@ static LRESULT CALLBACK WP(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_CLOSE:modal=1;modalSel=1;return 0;
  case WM_CHAR:if(chn<16)chq[chn++]=(wchar_t)w;return 0;
  case WM_PAINT:{PAINTSTRUCT ps;HDC hd=BeginPaint(h,&ps);RECT c;GetClientRect(h,&c);PatBlt(hd,0,0,c.right,c.bottom,BLACKNESS);EndPaint(h,&ps);return 0;}
- case WM_LBUTTONDOWN:mpos(l);mdown=1;mclick=1;return 0;
+ case WM_LBUTTONDOWN:mpos(l);pressT=8;mdown=1;mclick=1;return 0;
  case WM_LBUTTONUP:mdown=0;msave=1;return 0;
  case WM_MOUSEMOVE:mpos(l);mmove=1;return 0;}
  return DefWindowProcW(h,m,w,l);}
 static void logicStep(void){
- tick++;if(volT>0)volT--;if(toast>0)toast--;
+ tick++;if(pressT>0)pressT--;if(volT>0)volT--;if(toast>0)toast--;
  for(int k=0;k<200;k++)if(pt[k].life>0){pt[k].x+=pt[k].vx;pt[k].y+=pt[k].vy;pt[k].vy+=.25f;pt[k].life--;}
  fxupdate();keys();
  if(!editNick){int all=kd['1']&&kd['3']&&kd['5']&&kd['6'];if(all&&!devprev)toggleDev();devprev=all;}
