@@ -9,12 +9,14 @@
 EM_JS(int,js_w,(void),{return innerWidth|0;});
 EM_JS(int,js_h,(void),{return innerHeight|0;});
 EM_JS(int,js_measure,(const unsigned short*s,int n,int h,int wt),{
-  var p=arguments[0]>>1, len=arguments[1], hh=arguments[2], w=arguments[3];
-  return PH.measure(String.fromCharCode.apply(null,HEAPU16.subarray(p,p+len)),hh,w);
+  var p=arguments[0]>>1, len=arguments[1], str='';
+  for(var i=0;i<len;i++)str+=String.fromCharCode(HEAPU16[p+i]);
+  return PH.measure(str,arguments[2],arguments[3]);
 });
 EM_JS(void,js_glyphs,(const unsigned short*s,int n,int h,int wt,int w,int rows,unsigned char*out),{
-  var p=arguments[0]>>1, len=arguments[1], hh=arguments[2], w=arguments[3], ww=arguments[4], rr=arguments[5], o=arguments[6];
-  PH.glyphs(String.fromCharCode.apply(null,HEAPU16.subarray(p,p+len)),hh,w,ww,rr,o);
+  var p=arguments[0]>>1, len=arguments[1], str='';
+  for(var i=0;i<len;i++)str+=String.fromCharCode(HEAPU16[p+i]);
+  PH.glyphs(str,arguments[2],arguments[3],arguments[4],arguments[5],arguments[6]);
 });
 EM_JS(void,js_snd,(int ch,const short*p,int n,int loop),{
   var c=arguments[0], ptr=arguments[1]>>1, len=arguments[2], lp=arguments[3];
@@ -67,15 +69,27 @@ void Polygon(HDC d,const POINT*p,int n){int lo=p[0].y,hi=p[0].y;for(int i=1;i<n;
  for(int y=lo;y<hi;y++){float xs[64];int k=0;float sy=y+.5f;for(int i=0,j=n-1;i<n;j=i++)if((p[i].y>sy)!=(p[j].y>sy)&&k<64){float x=p[i].x+(sy-p[i].y)*(p[j].x-p[i].x)/(float)(p[j].y-p[i].y);int q=k++;while(q&&xs[q-1]>x){xs[q]=xs[q-1];q--;}xs[q]=x;}
   for(int i=0;i+1<k;i+=2)span(d,(int)lroundf(xs[i]),(int)lroundf(xs[i+1]),y,rgb(d->dcbrush));}}
 void GetTextExtentPoint32W(HDC d,const wchar_t*s,int n,SIZE*z){z->cy=d->font->h;z->cx=js_measure((const unsigned short*)s,n,d->font->h,d->font->weight);}
-static uint32_t mix(uint32_t a,uint32_t b,int t){uint32_t r=0;for(int k=0;k<24;k+=8)r|=(((((a>>k)&255)*(255-t)+((b>>k)&255)*t)/255)&255)<<k;return r;}
-void TextOutW(HDC d,int x,int y,const wchar_t*s,int n){Obj*f=d->font,*b=d->bm;if(!f||!b||n<=0)return;SIZE z;GetTextExtentPoint32W(d,s,n,&z);int w=z.cx+4,h=f->h*5/4;unsigned char*m=calloc((size_t)w*h,1);
- js_glyphs((const unsigned short*)s,n,f->h,f->weight,w,h,m);if(d->align==TA_CENTER)x-=z.cx/2;else if(d->align==TA_RIGHT)x-=z.cx;x+=d->ox;y+=d->oy;uint32_t v=rgb(d->text);
- for(int j=0;j<h;j++)for(int i=0;i<w;i++){int a=m[j*w+i];if(f->quality==NONANTIALIASED_QUALITY)a=a>110?255:0;int X=x+i,Y=y+j;if(a&&X>=0&&Y>=0&&X<b->w&&Y<b->h)b->px[Y*b->w+X]=mix(b->px[Y*b->w+X],v,a);}free(m);}
+static uint32_t mix(uint32_t a,uint32_t b,int t){if(t<0)t=0;if(t>255)t=255;uint32_t r=0;for(int k=0;k<24;k+=8)r|=(((((a>>k)&255)*(255-t)+((b>>k)&255)*t)/255)&255)<<k;return r;}
+void TextOutW(HDC d,int x,int y,const wchar_t*s,int n){
+  Obj*f=d->font,*b=d->bm;if(!f||!b||n<=0)return;
+  SIZE z;GetTextExtentPoint32W(d,s,n,&z);
+  int w=z.cx+16,h=f->h*2;if(w<4||h<4)return;
+  unsigned char*m=calloc((size_t)w*h,1);
+  js_glyphs((const unsigned short*)s,n,f->h,f->weight,w,h,m);
+  if(d->align==TA_CENTER)x-=z.cx/2;else if(d->align==TA_RIGHT)x-=z.cx;
+  x+=d->ox;y+=d->oy;uint32_t v=rgb(d->text);
+  for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+    int a=m[j*w+i];if(f->quality==NONANTIALIASED_QUALITY)a=a>110?255:0;
+    int X=x+i,Y=y+j;
+    if(a&&X>=0&&Y>=0&&X<b->w&&Y<b->h)b->px[Y*b->w+X]=mix(b->px[Y*b->w+X],v,a);
+  }
+  free(m);
+}
 /* mode: 0 копия, 1 прозрачный цвет, 2 альфа */
 static void blit(HDC d,int x,int y,int w,int h,HDC s,int sx,int sy,int sw,int sh,int mode,uint32_t key,int ca,int pa){Obj*D=d->bm,*S=s->bm;if(!D||!S||w<=0||h<=0)return;x+=d->ox;y+=d->oy;
  for(int j=y<0?-y:0;j<h&&y+j<D->h;j++){int v=sy+j*sh/h;if(v<0||v>=S->h)continue;for(int i=x<0?-x:0;i<w&&x+i<D->w;i++){int u=sx+i*sw/w;if(u<0||u>=S->w)continue;uint32_t c=S->px[v*S->w+u],*o=&D->px[(y+j)*D->w+x+i];
   if(mode==1&&(c&0xFFFFFF)==key)continue;
-  if(mode==2){int a=(pa?(int)(c>>24):255)*ca/255;if(pa){uint32_t r=0;for(int k=0;k<24;k+=8){int q=((c>>k)&255)*ca/255+((*o>>k)&255)*(255-a)/255;r|=(uint32_t)(q>255?255:q)<<k;}*o=r;}else *o=mix(*o,c,a);}else *o=c&0xFFFFFF;}}}
+  if(mode==2){int a=pa?(int)(c>>24)*ca/255:ca;if(pa){uint32_t r=0;for(int k=0;k<24;k+=8){int q=((c>>k)&255)*ca/255+((*o>>k)&255)*(255-a)/255;r|=(uint32_t)(q>255?255:q)<<k;}*o=r;}else *o=mix(*o,c,a);}else *o=c&0xFFFFFF;}}}
 void BitBlt(HDC d,int x,int y,int w,int h,HDC s,int sx,int sy,int op){(void)op;blit(d,x,y,w,h,s,sx,sy,w,h,0,0,0,0);}
 void TransparentBlt(HDC d,int x,int y,int w,int h,HDC s,int sx,int sy,int sw,int sh,COLORREF k){blit(d,x,y,w,h,s,sx,sy,sw,sh,1,rgb(k),0,0);}
 void AlphaBlend(HDC d,int x,int y,int w,int h,HDC s,int sx,int sy,int sw,int sh,BLENDFUNCTION f){blit(d,x,y,w,h,s,sx,sy,sw,sh,2,0,f.SourceConstantAlpha,f.AlphaFormat==AC_SRC_ALPHA);}
@@ -90,7 +104,6 @@ HWND CreateWindowW(const wchar_t*a,const wchar_t*b,int c,int d,int e,int f,int g
 HWND GetForegroundWindow(void){return (HWND)1;}
 static MSG q[64];static int qh,qt;
 void ph_post(int m,int w,int x,int y){if(qt-qh<64)q[qt++%64]=(MSG){(HWND)1,(UINT)m,(WPARAM)w,(LPARAM)((uint32_t)(x&0xFFFF)|((uint32_t)y<<16))};}
-/* по одному клику за кадр, чтобы быстрые касания не терялись */
 int PeekMessage(MSG*m,HWND h,int a,int b,int c){static int stop;(void)h;(void)a;(void)b;(void)c;if(stop||qh==qt){stop=0;return 0;}*m=q[qh++%64];if(m->message==WM_LBUTTONDOWN)stop=1;return 1;}
 void TranslateMessage(MSG*m){(void)m;}void DispatchMessage(MSG*m){proc(m->hwnd,m->message,m->wParam,m->lParam);}
 static unsigned char down[256],tapped[256];
