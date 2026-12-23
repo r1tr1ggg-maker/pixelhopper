@@ -64,6 +64,7 @@ static int skinown,skinsel,mtrack,hzi,devOn,modal,modalSel,toast,tab,setfocus,ed
 static const wchar_t*toastT=L"";
 static wchar_t nick[17];static wchar_t chq[16];static int chn;
 static const int HZ[6]={60,75,100,120,144,165};
+static const int ZM[6]={80,100,125,150,175,200};static int zi=1; /* приближение камеры, % */
 static int sv_coins,sv_unl,sv_best[10],sv_up[10],sv_own,sv_sel,devprev;
 static float A=1.f,ppx,ppy,lsx,lsy;
 static HDC mdc;static HBITMAP bbm;
@@ -266,7 +267,7 @@ static void save(void){char p[260];spath(p);FILE*f=fopen(p,"wb");if(!f)return;
  int mg=MAGIC,sm=modes[scr],c=devOn?sv_coins:coins,u=devOn?sv_unl:unl,own=devOn?sv_own:skinown,ssel=devOn?sv_sel:skinsel;
  int*bb=devOn?sv_best:best,*uu=devOn?sv_up:up;
  fwrite(&mg,4,1,f);fwrite(&u,4,1,f);fwrite(bb,4,10,f);fwrite(&vol,4,1,f);fwrite(&sm,4,1,f);fwrite(&c,4,1,f);fwrite(uu,4,10,f);
- fwrite(&own,4,1,f);fwrite(&ssel,4,1,f);fwrite(&mtrack,4,1,f);fwrite(&hzi,4,1,f);fwrite(nick,2,17,f);fclose(f);}
+ fwrite(&own,4,1,f);fwrite(&ssel,4,1,f);fwrite(&mtrack,4,1,f);fwrite(&hzi,4,1,f);fwrite(nick,2,17,f);fwrite(&zi,4,1,f);fclose(f);}
 static void loadsave(void){char p[260];spath(p);FILE*f=fopen(p,"rb");if(!f)return;int first=0;
  if(fread(&first,4,1,f)==1){
   if(first==MAGIC||first==0x50483336){int ver=(first==MAGIC),u=1,b[10]={0},v=7,sm=150,c=0,uu[10]={0},nu=ver?10:7;
@@ -276,7 +277,8 @@ static void loadsave(void){char p[260];spath(p);FILE*f=fopen(p,"rb");if(!f)retur
     if(ver){int own=0,ssel=0,mt=0,hz=0;wchar_t nk[17]={0};
      if(fread(&own,4,1,f)==1&&fread(&ssel,4,1,f)==1&&fread(&mt,4,1,f)==1&&fread(&hz,4,1,f)==1&&fread(nk,2,17,f)==17){
       if(own>=0&&own<64)skinown=own&0x3E;if(ssel>=0&&ssel<=5&&(ssel==0||(skinown&(1<<ssel))))skinsel=ssel;
-      if(mt>=0&&mt<=3)mtrack=mt;if(hz>=0&&hz<6)hzi=hz;nk[16]=0;wcscpy(nick,nk);}}}}
+      if(mt>=0&&mt<=3)mtrack=mt;if(hz>=0&&hz<6)hzi=hz;nk[16]=0;wcscpy(nick,nk);
+      {int z=1;if(fread(&z,4,1,f)==1&&z>=0&&z<6)zi=z;}}}}}
   else{int u=first,b[35]={0},v=7,sm=150;
    if(first==0x50483335){fread(&u,4,1,f);fread(b,4,35,f);}else fread(b,4,10,f);
    if(fread(&v,4,1,f)==1&&fread(&sm,4,1,f)==1){if(v>=0&&v<=10)vol=v;savedmode=sm;}
@@ -514,16 +516,18 @@ static void updset(void){
  if(editNick){if(pr[VK_ESCAPE]||pr[VK_RETURN]){editNick=0;save();return;}
   if(mclick&&!inr(MOX+190,MOY+246,260,36)){editNick=0;save();}else{mclick=0;mmove=0;return;}}
  if(pr[VK_ESCAPE]){state=ST_TITLE;return;}
- if(pr[VK_DOWN]&&setfocus<5)setfocus++;if(pr[VK_UP]&&setfocus>0)setfocus--;
+ if(pr[VK_DOWN]&&setfocus<6)setfocus++;if(pr[VK_UP]&&setfocus>0)setfocus--;
  int dl=(pr[VK_RIGHT]?1:0)-(pr[VK_LEFT]?1:0);
  if(dl){if(setfocus==0)setscr((scr+dl+nm)%nm);else if(setfocus==1){hzi=(hzi+dl+6)%6;save();}
-  else if(setfocus==2){int v=vol+dl;if(v<0)v=0;if(v>10)v=10;if(v!=vol){vol=v;setvol();save();}}}
- if(pr[VK_RETURN]||pr[VK_SPACE]){if(setfocus==3)editNick=1;else if(setfocus==4){modal=2;modalSel=1;}else if(setfocus==5){state=ST_TITLE;return;}}
+  else if(setfocus==2){int v=vol+dl;if(v<0)v=0;if(v>10)v=10;if(v!=vol){vol=v;setvol();save();}}
+  else if(setfocus==4){int v=zi+dl;if(v<0)v=0;if(v>5)v=5;if(v!=zi){zi=v;save();}}}
+ if(pr[VK_RETURN]||pr[VK_SPACE]){if(setfocus==3)editNick=1;else if(setfocus==5){modal=2;modalSel=1;}else if(setfocus==6){state=ST_TITLE;return;}}
  if(mclick){
   for(int i=0;i<nm;i++)if(inr(sbx(i),MOY+74,bw(i),34)){setfocus=0;setscr(i);mclick=0;return;}
   for(int i=0;i<6;i++)if(inr(MOX+170+i*70,MOY+134,64,34)){setfocus=1;hzi=i;save();mclick=0;return;}
   if(inr(MOX+190,MOY+246,260,36)){setfocus=3;editNick=1;mclick=0;return;}
-  if(inr(MOX+190,MOY+316,220,38)){setfocus=4;modal=2;modalSel=1;mclick=0;return;}
+  for(int i=0;i<6;i++)if(inr(MOX+170+i*70,MOY+298,64,34)){setfocus=4;zi=i;save();mclick=0;return;}
+  if(inr(MOX+190,MOY+352,220,38)){setfocus=5;modal=2;modalSel=1;mclick=0;return;}
   if(inr(VW/2-90,MOY+412,180,40)){state=ST_TITLE;mclick=0;return;}
   mclick=0;}
  if(mdown&&inr(MOX+170,MOY+194,290,34)){int v=(mx-(MOX+190)+12)/24;if(v<0)v=0;if(v>10)v=10;setfocus=2;if(v!=vol){vol=v;setvol();}}
@@ -680,12 +684,23 @@ static void drawfxworld(HDC d,int ox){
   else if(p->kind==1){float g=(k<0.35f)?k/0.35f:1.f;int r=(int)(p->r*(1.2f-0.6f*k)*g)+1;ell(d,X-r,Y-r,r*2,r*2,lerp(p->c,RGB(255,240,248),1-k));}
   else if(p->life>12||((p->life/3)%2)){rect(d,X-1,Y-4,2,8,p->c);rect(d,X-4,Y-1,8,2,p->c);}}}
 /* ---------- gameplay drawing ---------- */
-static void drawplay(HDC d){
+static HDC wdc;static HBITMAP wbm;static int wbw,wbh;static float camY;static int camT,camL=-1;
+static void drawplay(HDC scr_){HDC d=scr_;
  const Th*th=&cth;
  float ipx=LP(ppx,px),ipy=LP(ppy,py);
+ int sw=VW,sh=VH,z=ZM[zi],hy_=VH>BH?VH-BH:0;
+ if(z!=100){VW=sw*100/z;VH=sh*100/z;
+  if(!wdc)wdc=CreateCompatibleDC(gdc);
+  if(VW!=wbw||VH!=wbh){if(wbm){SelectObject(wdc,hdef);DeleteObject(wbm);}wbw=VW;wbh=VH;wbm=CreateCompatibleBitmap(gdc,VW,VH);SelectObject(wdc,wbm);SetStretchBltMode(wdc,COLORONCOLOR);}
+  d=wdc;}
+ /* камера по вертикали: при приближении следует за героем */
+ if(VH>=BH)camY=(float)(BH-VH);
+ else{float to=ipy+14-VH*0.6f;if(to<0)to=0;if(to>BH-VH)to=(float)(BH-VH);
+  int n=tick-camT;if(n<0||n>10||camL!=cur)camY=to;else while(n-->0)camY+=(to-camY)*0.15f;}
+ camT=tick;camL=cur;
  float cx=ipx-VW*0.42f;if(cx<0)cx=0;if(cx>LW*TS-VW)cx=(float)(LW*TS-VW);int ox=(int)cx;
- int oy=VH>BH?VH-BH:0;
- HDC t=CreateCompatibleDC(d);SelectObject(t,skybm);BitBlt(d,0,0,VW,VH,t,0,0,SRCCOPY);DeleteDC(t);
+ int oy=-(int)camY;
+ HDC t=CreateCompatibleDC(d);SelectObject(t,skybm);StretchBlt(d,0,0,VW,VH,t,0,0,sw,sh,SRCCOPY);DeleteDC(t);
  SetBkMode(d,TRANSPARENT);SetViewportOrgEx(d,0,oy,NULL);
  farl(d,ox,cur);
  {int o=(int)(ox*.2f)%420;for(int i=-1;i<VW/420+3;i++)ell(d,i*420-o,290,440,300,th->h1);}
@@ -716,6 +731,8 @@ static void drawplay(HDC d){
  for(int k=0;k<200;k++)if(pt[k].life>0){int sz=pt[k].life>10?4:2;rect(d,(int)pt[k].x-ox,(int)pt[k].y,sz,sz,pt[k].c);}
  amb(d,cur);
  SetViewportOrgEx(d,0,0,NULL);
+ if(d!=scr_){int vw=VW,vh=VH;VW=sw;VH=sh;StretchBlt(scr_,0,0,sw,sh,d,0,0,vw,vh,SRCCOPY);d=scr_;SetBkMode(d,TRANSPARENT);}
+ oy=hy_;
  wchar_t b[96];
  rect(d,VW/2-80,4,160,5,RGB(30,30,60));rect(d,VW/2-80,4,(int)(160*px/(LW*TS)),5,RGB(120,230,140));
  spr(d,&gem,10,6);wsprintfW(b,L"%d",score);txt(d,fM,40,6,b,RGB(255,255,255));
@@ -780,16 +797,17 @@ static void drawshop(HDC d){drawbg(d);wchar_t b[96];
  ctext(d,fX,VW/2,MOY+466,L"←→ вкладки · ↑↓ выбор · Enter — купить/выбрать · Esc — назад",RGB(170,180,215));}
 static void drawset(HDC d){drawbg(d);wchar_t b[64];
  ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));
- static const wchar_t*lab[4]={L"Экран",L"Частота",L"Громкость музыки",L"Никнейм"};static const int ly[4]={82,142,202,254};
- for(int i=0;i<4;i++){if(setfocus==i)txt(d,fM,MOX+8,MOY+ly[i]-8,L"›",RGB(255,215,0));txt(d,fS,MOX+30,MOY+ly[i],lab[i],RGB(255,255,255));}
+ static const wchar_t*lab[5]={L"Экран",L"Частота",L"Громкость музыки",L"Никнейм",L"Приближение"};static const int ly[5]={82,142,202,254,306};
+ for(int i=0;i<5;i++){if(setfocus==i)txt(d,fM,MOX+8,MOY+ly[i]-8,L"›",RGB(255,215,0));txt(d,fS,MOX+30,MOY+ly[i],lab[i],RGB(255,255,255));}
  for(int i=0;i<nm;i++){wchar_t tmp[32];if(modes[i]==0)wsprintfW(tmp,L"Весь экран");else if(modes[i]==1920)wsprintfW(tmp,L"1920×1080");else wsprintfW(tmp,L"%d×%d",BW*modes[i]/100,BH*modes[i]/100);btn(d,sbx(i),MOY+74,bw(i),34,tmp,i==scr,1);}
  for(int i=0;i<6;i++){wsprintfW(b,L"%d Гц",HZ[i]);btn(d,MOX+170+i*70,MOY+134,64,34,b,i==hzi,1);}
  rect(d,MOX+190,MOY+206,240,14,RGB(50,50,85));rect(d,MOX+190,MOY+206,vol*24,14,RGB(255,200,60));rect(d,MOX+190+vol*24-4,MOY+200,8,26,RGB(255,255,255));
  wsprintfW(b,L"%d",vol);txt(d,fM,MOX+446,MOY+198,b,RGB(255,255,255));
  rect(d,MOX+190,MOY+246,260,36,editNick?RGB(255,215,0):RGB(95,110,150));rect(d,MOX+192,MOY+248,256,32,RGB(24,28,64));
  if(nick[0]||editNick){wchar_t tb[24];wcscpy(tb,nick);if(editNick&&(tick/30)%2)wcscat(tb,L"|");txt(d,fS,MOX+200,MOY+255,tb,RGB(255,255,255));}else txt(d,fS,MOX+200,MOY+255,L"(без ника)",RGB(120,130,170));
- {int rc=(setfocus==4);btn(d,MOX+190,MOY+316,220,38,L"Сбросить прогресс",rc,0);}
- btn(d,VW/2-90,MOY+412,180,40,L"Назад",setfocus==5,1);
+ for(int i=0;i<6;i++){wsprintfW(b,L"%d%%",ZM[i]);btn(d,MOX+170+i*70,MOY+298,64,34,b,i==zi,1);}
+ {int rc=(setfocus==5);btn(d,MOX+190,MOY+352,220,38,L"Сбросить прогресс",rc,0);}
+ btn(d,VW/2-90,MOY+412,180,40,L"Назад",setfocus==6,1);
  ctext(d,fX,VW/2,MOY+462,L"Ник: до 16 символов, кириллица и латиница · ↑↓ строки · ←→ значение",RGB(170,180,215));}
 static void drawmus(HDC d){drawbg(d);wchar_t b_[96];static const wchar_t*nm_[4]={L"pixelhopper",L"Oy u luzi chervona kalyna pochylylasya",L"8 Bit Tribute to Melanie Martinez",L"Егор Летов, «Моя оборона»"};
  ctext(d,fB,VW/2,MOY+8,L"Музыка меню",RGB(255,215,0));
