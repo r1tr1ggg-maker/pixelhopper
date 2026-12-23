@@ -70,16 +70,22 @@ for(const b of bs){
  b.addEventListener('pointermove',e=>{if(!drag||drag.b!==b)return;pad.p[b.id]=[(e.clientX-drag.x)/innerWidth,(e.clientY-drag.y)/innerHeight];applyPad()});
  for(const t of ['pointerup','pointercancel'])b.addEventListener(t,()=>drag=null)}
 applyPad();
+const UK={'Перетащите кнопки пальцем':'Перетягніть кнопки пальцем','Обычные':'Звичайні','Меню':'Меню','Трава':'Трава','Монета':'Монета','Размер':'Розмір','Видимость':'Видимість','Сбросить':'Скинути','Готово':'Готово','⌨ Ник':'⌨ Нік','⛶ Весь экран':'⛶ Весь екран','Для игры на весь экран: «Поделиться» → «На экран „Домой“».':'Щоб грати на весь екран: «Поділитися» → «На початковий екран».','Закрыть':'Закрити','Поверните телефон':'Поверніть телефон','горизонтально ↻':'горизонтально ↻'};
+let uk=false;const texts=[];
+{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();){const k=n.nodeValue.trim();if(UK[k])texts.push([n,n.nodeValue,n.nodeValue.replace(k,UK[k])])}}
+function setLang(l){uk=!!l;document.documentElement.lang=uk?'uk':'ru';for(const [n,ru,u] of texts)n.nodeValue=uk?u:ru;try{localStorage.setItem('pixelhopper.lang',uk?1:0)}catch(e){}}
+try{setLang(+localStorage.getItem('pixelhopper.lang'))}catch(e){}
 window.PH={
+ lang:setLang,
  editPad(){showEd(true)},
  measure(s,h,w){tc.font=font(h,w);return Math.ceil(tc.measureText(s).width)},
  glyphs(s,h,wt,w,rows,out){tc.canvas.width=w;tc.canvas.height=rows;tc.font=font(h,wt);tc.fillStyle='#fff';tc.fillText(s,0,h);const d=tc.getImageData(0,0,w,rows).data;for(let i=0;i<w*rows;i++)Module.HEAPU8[out+i]=d[i*4+3]},
  present(p,w,h){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const im=cx.createImageData(w,h),d=im.data,m=Module.HEAPU32,o=p>>2;for(let i=0;i<w*h;i++){const v=m[o+i];d[i*4]=v>>16&255;d[i*4+1]=v>>8&255;d[i*4+2]=v&255;d[i*4+3]=255}cx.putImageData(im,0,0);$('err').textContent='';ui()},
  write(i,data,loop){const c=chan(i);stop(c);c.buf=AC.createBuffer(1,data.length||1,22050);const f=c.buf.getChannelData(0);for(let k=0;k<data.length;k++)f[k]=data[k]/32768;c.loop=!!loop;c.pos=0;start(c,0)},
  ctl(i,op,v){const c=chan(i);if(op===3)c.g.gain.value=v;else if(op===0&&c.s){c.pos=(AC.currentTime-c.t)%c.buf.duration;stop(c)}else if(op===1&&!c.s&&c.buf&&c.loop)start(c,c.pos||0);else if(op===2){stop(c);c.buf=null}},
- store(p){try{localStorage.setItem('pixelhopper.sav',btoa(String.fromCharCode(...Module.FS.readFile(p))))}catch(e){}}
+ store(p){try{const k='pixelhopper.sav',v=btoa(String.fromCharCode(...Module.FS.readFile(p))),old=localStorage.getItem(k);if(old&&old!==v)localStorage.setItem(k+'.bak',old);localStorage.setItem(k,v)}catch(e){}}
 };
-window.Module={canvas:cv,onAbort:w=>phErr("abort: "+w),printErr:t=>console.error(t),preRun:[()=>{Module.FS.mkdir('/save');try{const s=localStorage.getItem('pixelhopper.sav');if(s)Module.FS.writeFile('/save/.\\PixelHopper.sav',Uint8Array.from(atob(s),c=>c.charCodeAt(0)))}catch(e){}}],onRuntimeInitialized(){Module.ready=1}};
+window.Module={canvas:cv,onAbort:w=>phErr("abort: "+w),printErr:t=>console.error(t),preRun:[()=>{Module.FS.mkdir('/save');for(const x of ['','.bak'])try{const s=localStorage.getItem('pixelhopper.sav'+x);if(s)Module.FS.writeFile('/save/.\\PixelHopper.sav'+x,Uint8Array.from(atob(s),c=>c.charCodeAt(0)))}catch(e){}}],onRuntimeInitialized(){Module.ready=1}};
 const key=(k,on)=>Module.ready&&Module._ph_key(k,on),post=(m,w,x,y)=>Module.ready&&Module._ph_post(m,w,x|0,y|0);
 const tap=k=>{key(k,1);setTimeout(()=>key(k,0),60)};
 let held=new Set();
@@ -89,7 +95,7 @@ function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='pla
 for(const t of ['touchend','pointerup','keydown'])addEventListener(t,unlock,true);
 let taps=0,last=0;
 cv.addEventListener('pointerdown',e=>{e.preventDefault();const R=cv.getBoundingClientRect(),px=e.clientX-R.left,py=e.clientY-R.top;if(Module.ready&&Module._ph_get(0)===3){const s=R.height/480,y=py/s,x=Math.abs(px-R.width/2)/s;
- if(y<170&&x<260){taps=Date.now()-last<1500?taps+1:1;last=Date.now();if(taps===5){taps=0;setTimeout(()=>{if(prompt('Код разработчика')==='1356'){[49,51,53,54].forEach(k=>key(k,1));setTimeout(()=>[49,51,53,54].forEach(k=>key(k,0)),120)}},50)}}}
+ if(y<170&&x<260){taps=Date.now()-last<1500?taps+1:1;last=Date.now();if(taps===5){taps=0;setTimeout(()=>{if(prompt(uk?'Код розробника':'Код разработчика')==='1356'){[49,51,53,54].forEach(k=>key(k,1));setTimeout(()=>[49,51,53,54].forEach(k=>key(k,0)),120)}},50)}}}
  post(512,0,px,py);post(513,0,px,py)});
 const at=(m,e)=>{const R=cv.getBoundingClientRect();post(m,0,e.clientX-R.left,e.clientY-R.top)};
 for(const t of ['pointerup','pointercancel'])cv.addEventListener(t,e=>at(514,e));
