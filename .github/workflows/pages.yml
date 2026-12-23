@@ -1,13 +1,30 @@
-pixelhopper/
-├── .github/workflows/pages.yml
-├── music/            (три .ogg)
-├── web/
-│   ├── main.c
-│   ├── mmsystem.h
-│   ├── platform.c
-│   ├── shell.html
-│   ├── test.h
-│   └── windows.h
-├── build.py
-├── game.c
-└── stb_vorbis.c
+name: web
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+      - run: python3 build.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: d
+        uses: actions/deploy-pages@v4
