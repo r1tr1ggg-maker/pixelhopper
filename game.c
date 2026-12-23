@@ -43,7 +43,9 @@ static const wchar_t*BN[10]={L"Король слизней",L"Каменный �
 static const int BK[10]={1,2,0,1,2,3,3,3,3,1};
 static const float BS[10]={1.6f,1.8f,1.4f,1.6f,1.6f,1.9f,1.6f,2.2f,1.8f,1.8f};
 static int bosshp(int L){return 5+(L*7+4)/9;}
-static void lvname(int lv,wchar_t*o,int boss){static const wchar_t*suf[4]={L"",L" II",L" III",L" IV"};wcscpy(o,boss?BN[lv%10]:LN[lv%10]);wcscat(o,suf[(lv/10)%4]);}
+/* какой босс стоит на уровне: 1-й и 3-й поменяны местами */
+static int bossid(int L){return L==0?2:L==2?0:L;}
+static void lvname(int lv,wchar_t*o,int boss){static const wchar_t*suf[4]={L"",L" II",L" III",L" IV"};wcscpy(o,boss?BN[bossid(lv%10)]:LN[lv%10]);wcscat(o,suf[(lv/10)%4]);}
 typedef struct{const wchar_t*n,*d;int mx,p[5];COLORREF c;}It;
 static const It IT[10]={
 {L"Сердце",L"+1 сердце: переживёшь удар",3,{100,250,500},RGB(230,60,80)},
@@ -281,6 +283,9 @@ static void loadsave(void){char p[260];spath(p);FILE*f=fopen(p,"rb");if(!f)retur
    migrated=1;}}
  fclose(f);
  if(migrated){char q[270];strcpy(q,p);strcat(q,".bak");CopyFileA(p,q,FALSE);}}
+/* половина монет с мобов остаётся, если выйти из непройденного уровня */
+static int mobc;
+static int keepmobs(void){int k=(state==ST_PLAY&&!won)?mobc/2:0;mobc=0;if(k>0){coins+=k;save();}return k;}
 /* ---------- level ---------- */
 static unsigned rs;static int rnd(int n){rs=rs*1103515245u+12345u;return(int)((rs>>16)%n);}
 static void emit(float x,float y,int n,COLORREF c){for(int i=0;i<n;i++)for(int k=0;k<200;k++)if(pt[k].life<=0){
@@ -337,10 +342,10 @@ static void gen(int lv){
  for(int k=0;k<d/3;k++)addEn(272+k*7,0,lv);
  total=0;for(int y=0;y<LH;y++)for(int c=0;c<LW;c++)if(L[y][c]=='o')total++;}
 static void reset(void){gen(cur);memset(pt,0,sizeof pt);memset(pj,0,sizeof pj);memset(fg,0,sizeof fg);
- php=1+up[0];pinv=0;dj=1;gain=0;lives=5;chkr=-1;standing=-1;cpT=0;
+ php=1+up[0];pinv=0;dj=1;gain=0;mobc=0;lives=5;chkr=-1;standing=-1;cpT=0;
  px=64;py=13*TS-28;vx=vy=0;face=1;score=0;dead=0;won=0;winT=0;banner=0;
- B*b=&bs;memset(b,0,sizeof*b);b->type=cur;b->kind=BK[cur];b->hp=b->mhp=bosshp(cur);b->x=(float)(BR*TS-48-60);b->y=(float)(b->kind==3?356:372);b->vx=-1;b->alive=1;
- b->spd=fminf(BS[cur]*1.3f+0.05f*cur,3.2f);b->ft=120;hcharge=up[7];planUsed=0;haveSafe=0;memset(fxs,0,sizeof fxs);memset(pf,0,sizeof pf);snapshot();}
+ B*b=&bs;memset(b,0,sizeof*b);b->type=bossid(cur);b->kind=BK[b->type];b->hp=b->mhp=bosshp(cur);b->x=(float)(BR*TS-48-60);b->y=(float)(b->kind==3?356:372);b->vx=-1;b->alive=1;
+ b->spd=fminf(BS[b->type]*1.3f+0.05f*cur,3.2f);b->ft=120;hcharge=up[7];planUsed=0;haveSafe=0;memset(fxs,0,sizeof fxs);memset(pf,0,sizeof pf);snapshot();}
 static void respawn(void){php=1+up[0];pinv=90;dj=1;vx=vy=0;standing=-1;memset(pj,0,sizeof pj);memset(fg,0,sizeof fg);
  px=(chkr>=0)?(float)(chkc[chkr]*TS+4):64.f;py=13*TS-28;dead=0;
  B*b=&bs;if(b->alive&&b->awake){b->awake=0;b->hp=b->mhp;b->x=(float)(BR*TS-48-60);b->vx=-1;b->inv=0;b->t=0;b->ft=120;}haveSafe=0;snapshot();}
@@ -352,7 +357,7 @@ static void keys(void){if(GetForegroundWindow()!=hwg){memset(kd,0,sizeof kd);mem
  for(int v=8;v<256;v++){int n=(GetAsyncKeyState(v)&0x8000)!=0;pr[v]=n&&!kd[v];kd[v]=n;}}
 static void addfx(int type,float x,float y,int val,int life,int fl,int fr,int et){for(int i=0;i<48;i++)if(fxs[i].life<=0){fxs[i]=(Fx){type,0,life,val,fl,fr,et,x,y};return;}}
 static void puff(float x,float y,float vx,float vy,int life,float r,COLORREF c,int kind){for(int i=0;i<160;i++)if(pf[i].life<=0){pf[i]=(Pf){x,y,vx,vy,life,life,kind,r,c};return;}}
-static void killEn(E*e){e->alive=0;score+=2;addfx(1,e->x,e->y,2,70,e->vx>0,(tick/10)%2,e->type);
+static void killEn(E*e){e->alive=0;score+=2;mobc+=2;addfx(1,e->x,e->y,2,70,e->vx>0,(tick/10)%2,e->type);
  for(int k=0;k<6;k++)puff(e->x+14+(k<3?-9:9),e->y+17,(k<3?-1:1)*(0.5f+0.3f*(k%3)),-0.4f-0.15f*(k%2),26,5.f,RGB(214,190,150),0);play(S_STOMP);}
 static void waveAt(float cx,float cy,float R){for(int i=0;i<ne;i++){E*q=&en[i];if(!q->alive)continue;float ddx=q->x+14-cx,ddy=q->y+10-cy;if(ddx*ddx+ddy*ddy<=R*R)killEn(q);}addfx(2,cx,cy,(int)R,24,0,0,0);}
 static void pitfall(void){if(devOn||(up[9]>0&&!planUsed)){if(!devOn)planUsed=1;px=haveSafe?lsx:64.f;py=haveSafe?lsy:(float)(13*TS-28);vx=vy=0;pinv=90;standing=-1;
@@ -385,7 +390,7 @@ static void bossupd(void){B*b=&bs;if(!b->alive)return;
 static void toTitle(void){state=ST_TITLE;theme(0);tfocus=0;usemus(menumus());}
 static void goLevels(void){state=ST_MENU;usemus(menumus());}
 static void updplay(void){
- if(pr[VK_ESCAPE]){sel=cur;goLevels();return;}
+ if(pr[VK_ESCAPE]){static wchar_t msg[48];int k=keepmobs();if(k){wsprintfW(msg,L"+%d монет с мобов",k);toast=140;toastT=msg;}sel=cur;goLevels();return;}
  if(banner>0)banner--;if(pinv>0)pinv--;if(cpT>0)cpT--;
  if(dead){if(++dead>70){lives--;if(lives<=0)reset();else respawn();usemus(cur);}return;}
  if(won){winT++;if(winT>170||pr[VK_RETURN]||pr[VK_SPACE]){sel=cur<9?cur+1:cur;goLevels();}return;}
@@ -541,7 +546,7 @@ static void updmodal(void){
  if(mclick){if(inr(VW/2-150,VH/2+16,130,40))yes=1;else if(inr(VW/2+20,VH/2+16,130,40))no=1;mclick=0;}
  mmove=0;
  if(no)modal=0;
- if(yes){int m=modal;modal=0;if(m==1){save();DestroyWindow(hwg);}else resetprog();}}
+ if(yes){int m=modal;modal=0;if(m==1){keepmobs();save();DestroyWindow(hwg);}else resetprog();}}
 /* ---------- boss drawing ---------- */
 static void eye(HDC d,int x,int y,int f){rect(d,x,y,9,10,RGB(255,255,255));rect(d,x+(f>0?4:1),y+3,4,5,RGB(20,20,40));}
 static void drawBoss(HDC d,int ty,int X,int Y,int f,int t){
@@ -701,7 +706,7 @@ static void drawplay(HDC d){
   spr(d,&blob[e->vx>0][(tick/10)%2],X,Y);
   if(e->type==2)for(int k=0;k<3;k++)poly3(d,X+2+k*9,Y+1,X+7+k*9,Y-9,X+12+k*9,Y+1,RGB(225,228,240));}
  if(bs.alive){int bx_=(int)LP(bs.ox,bs.x)-ox,by_=(int)LP(bs.oy,bs.y);
-  if(!(bs.inv&&(bs.inv/4)%2))drawBossL(d,cur,bx_,by_,bs.vx>0?1:-1,bs.t);
+  if(!(bs.inv&&(bs.inv/4)%2))drawBossL(d,bs.type,bx_,by_,bs.vx>0?1:-1,bs.t);
   if(bs.awake){int Y=by_-14;for(int i=0;i<bs.mhp;i++)rect(d,bx_+i*(48/bs.mhp),Y,48/bs.mhp-1,5,i<bs.hp?RGB(80,220,80):RGB(70,40,40));}}
  for(int q=0;q<24;q++)if(pj[q].life>0){int X=(int)LP(pj[q].ox,pj[q].x)-ox,Y=(int)LP(pj[q].oy,pj[q].y);ell(d,X-7,Y-7,14,14,RGB(255,110,40));ell(d,X-3,Y-4,6,6,RGB(255,230,120));}
  for(int q=0;q<96;q++)if(fg[q].t>0)spr(d,&gem,(int)LP(fg[q].ox,fg[q].x)-12-ox,(int)LP(fg[q].oy,fg[q].y)-12);
@@ -745,7 +750,7 @@ static void drawmenu(HDC d){drawbg(d);wchar_t b[128];
   rect(d,X-3,Y-3,110,102,i==sel?RGB(255,215,0):RGB(60,60,90));
   rect(d,X,Y,104,48,h->s0);rect(d,X,Y+48,104,48,h->s1);rect(d,X,Y+72,104,6,h->g1);rect(d,X,Y+78,104,18,h->dr);
   ell(d,X+60,Y+16,30,16,h->h2);
-  drawBossL(d,i,X+28,Y+28,1,tick);
+  drawBossL(d,bossid(i),X+28,Y+28,1,tick);
   if(lock){for(int yy=0;yy<96;yy+=4)rect(d,X,Y+yy,104,3,RGB(30,30,45));
    ell(d,X+42,Y+26,20,26,RGB(170,170,185));ell(d,X+47,Y+32,10,16,RGB(30,30,45));rect(d,X+38,Y+42,28,22,RGB(210,170,60));rect(d,X+49,Y+49,6,8,RGB(60,45,20));}
   wsprintfW(b,L"%d",i+1);txt(d,fM,X+6,Y+2,b,RGB(255,255,255));
