@@ -684,20 +684,24 @@ static void drawfxworld(HDC d,int ox){
   else if(p->kind==1){float g=(k<0.35f)?k/0.35f:1.f;int r=(int)(p->r*(1.2f-0.6f*k)*g)+1;ell(d,X-r,Y-r,r*2,r*2,lerp(p->c,RGB(255,240,248),1-k));}
   else if(p->life>12||((p->life/3)%2)){rect(d,X-1,Y-4,2,8,p->c);rect(d,X-4,Y-1,8,2,p->c);}}}
 /* ---------- gameplay drawing ---------- */
-static HDC wdc;static HBITMAP wbm;static int wbw,wbh;static float camY;static int camT,camL=-1;
+static HDC wdc;static HBITMAP wbm;static int wbw,wbh;static float camY,viewH;static int camT,camL=-1;
 static void drawplay(HDC scr_){HDC d=scr_;
  const Th*th=&cth;
  float ipx=LP(ppx,px),ipy=LP(ppy,py);
  int sw=VW,sh=VH,z=ZM[zi],hy_=VH>BH?VH-BH:0;
- if(z!=100){VW=sw*100/z;VH=sh*100/z;
+ /* камера всегда стоит на нижнем краю уровня: земля видна, по вертикали не прыгает.
+    Если герой забрался высоко, вид плавно отдаляется. */
+ {float base=sh*100.f/z,to=base;
+  if(base<BH){float need=BH-(ipy-110);if(need>BH)need=BH;if(need>to)to=need;}
+  int n=tick-camT;if(base>=BH||n<0||n>10||camL!=cur)viewH=to;
+  else while(n-->0){if(to>viewH)viewH+=(to-viewH)*0.10f;else if(onground)viewH+=(to-viewH)*0.04f;}
+  camT=tick;camL=cur;}
+ VH=(int)(viewH+.5f);VW=(int)(viewH*sw/sh+.5f);
+ camY=(float)(BH-VH);
+ if(VW!=sw||VH!=sh){
   if(!wdc)wdc=CreateCompatibleDC(gdc);
-  if(VW!=wbw||VH!=wbh){if(wbm){SelectObject(wdc,hdef);DeleteObject(wbm);}wbw=VW;wbh=VH;wbm=CreateCompatibleBitmap(gdc,VW,VH);SelectObject(wdc,wbm);SetStretchBltMode(wdc,COLORONCOLOR);}
+  if(VW>wbw||VH>wbh){if(wbm){SelectObject(wdc,hdef);DeleteObject(wbm);}if(VW>wbw)wbw=VW;if(VH>wbh)wbh=VH;wbm=CreateCompatibleBitmap(gdc,wbw,wbh);SelectObject(wdc,wbm);SetStretchBltMode(wdc,COLORONCOLOR);}
   d=wdc;}
- /* камера по вертикали: при приближении следует за героем */
- if(VH>=BH)camY=(float)(BH-VH);
- else{float to=ipy+14-VH*0.6f;if(to<0)to=0;if(to>BH-VH)to=(float)(BH-VH);
-  int n=tick-camT;if(n<0||n>10||camL!=cur)camY=to;else while(n-->0)camY+=(to-camY)*0.15f;}
- camT=tick;camL=cur;
  float cx=ipx-VW*0.42f;if(cx<0)cx=0;if(cx>LW*TS-VW)cx=(float)(LW*TS-VW);int ox=(int)cx;
  int oy=-(int)camY;
  HDC t=CreateCompatibleDC(d);SelectObject(t,skybm);StretchBlt(d,0,0,VW,VH,t,0,0,sw,sh,SRCCOPY);DeleteDC(t);
