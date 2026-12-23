@@ -14,6 +14,5 @@ open('build/tracks.h','w').write(h)
 if '--prepare' in sys.argv: sys.exit()
 subprocess.run(['emcc','web/main.c','web/platform.c','-Iweb','-Ibuild','-I.','-O2','-w','-fshort-wchar',
  '-sASYNCIFY','-sASYNCIFY_STACK_SIZE=131072','-sSINGLE_FILE','-sALLOW_MEMORY_GROWTH','-sSTACK_SIZE=1048576','-sFORCE_FILESYSTEM',
- '-sCLOSURE_IF_NEEDED=0',
  '-sEXPORTED_FUNCTIONS=_main,_ph_key,_ph_post,_ph_get,_ph_nick,_ph_resize',
  '-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8,HEAP16,HEAPU32,UTF8ToString','--shell-file','web/shell.html','-o','site/index.html'],check=True)
