@@ -692,7 +692,7 @@ static void drawplay(HDC scr_){HDC d=scr_;
  /* камера всегда стоит на нижнем краю уровня: земля видна, по вертикали не прыгает.
     Если герой забрался высоко, вид плавно отдаляется. */
  {float base=sh*100.f/z,to=base;
-  if(base<BH){float need=BH-(ipy-110);if(need>BH)need=BH;if(need>to)to=need;}
+  if(base<BH){float need=BH-(ipy-140);if(need>BH)need=BH;if(need>to)to=need;}
   int n=tick-camT;if(base>=BH||n<0||n>10||camL!=cur)viewH=to;
   else while(n-->0){if(to>viewH)viewH+=(to-viewH)*0.10f;else if(onground)viewH+=(to-viewH)*0.04f;}
   camT=tick;camL=cur;}
@@ -800,7 +800,7 @@ static void drawshop(HDC d){drawbg(d);wchar_t b[96];
  btn(d,VW/2-90,MOY+426,180,38,L"Назад",0,0);
  ctext(d,fX,VW/2,MOY+466,L"←→ вкладки · ↑↓ выбор · Enter — купить/выбрать · Esc — назад",RGB(170,180,215));}
 static void drawset(HDC d){drawbg(d);wchar_t b[64];
- ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));
+ ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));txt(d,fX,10,10,L"версия 11.3",RGB(255,255,255));
  static const wchar_t*lab[5]={L"Экран",L"Частота",L"Громкость музыки",L"Никнейм",L"Приближение"};static const int ly[5]={82,142,202,254,306};
  for(int i=0;i<5;i++){if(setfocus==i)txt(d,fM,MOX+8,MOY+ly[i]-8,L"›",RGB(255,215,0));txt(d,fS,MOX+30,MOY+ly[i],lab[i],RGB(255,255,255));}
  for(int i=0;i<nm;i++){wchar_t tmp[32];if(modes[i]==0)wsprintfW(tmp,L"Весь экран");else if(modes[i]==1920)wsprintfW(tmp,L"1920×1080");else wsprintfW(tmp,L"%d×%d",BW*modes[i]/100,BH*modes[i]/100);btn(d,sbx(i),MOY+74,bw(i),34,tmp,i==scr,1);}
