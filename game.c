@@ -436,6 +436,9 @@ static void loadsave(void){char p[260],q[270];spath(p);if(readsave(p))return;
 static int mobc;
 static int keepmobs(void){int k=(state==ST_PLAY&&!won)?mobc:0;mobc=0;if(k>0){coins+=k;save();}return k;}
 /* ---------- level ---------- */
+/* 5 вариантов карты на каждый уровень; 0 — исходная. Арена босса (с колонки 262) одинакова во всех */
+#define LVARS 5
+static int lvar,lvprev[10];
 static unsigned rs;static int rnd(int n){rs=rs*1103515245u+12345u;return(int)((rs>>16)%n);}
 static void emit(float x,float y,int n,COLORREF c){for(int i=0;i<n;i++)for(int k=0;k<200;k++)if(pt[k].life<=0){
  pt[k].x=x;pt[k].y=y;pt[k].vx=(rand()%100-50)/15.f;pt[k].vy=-(rand()%100)/18.f;pt[k].life=25+rand()%20;pt[k].c=c;break;}}
@@ -456,7 +459,7 @@ static void flatten(int c0,int c1){
  for(int c=c0;c<=c1;c++){if(c<0||c>=LW)continue;for(int y=0;y<=12;y++)L[y][c]='.';L[13][c]='#';L[14][c]='#';}
  for(int i=0;i<ne;i++)if(en[i].x>=c0*TS&&en[i].x<=(c1+1)*TS){en[i]=en[--ne];i--;}}
 static void gen(int lv){
- rs=lv*7919u+17u;memset(L,'.',sizeof L);for(int y=0;y<LH;y++)L[y][LW]=0;
+ rs=lv*7919u+17u+lvar*104729u;memset(L,'.',sizeof L);for(int y=0;y<LH;y++)L[y][LW]=0;
  for(int x=0;x<LW;x++){L[13][x]='#';L[14][x]='#';}
  ne=0;nmp=0;int d=lv,x=12;
  while(x<262){
@@ -499,7 +502,10 @@ static void reset(void){gen(cur);memset(pt,0,sizeof pt);memset(pj,0,sizeof pj);m
 static void respawn(void){php=1+up[0];pinv=90;dj=1;vx=vy=0;standing=-1;memset(pj,0,sizeof pj);memset(fg,0,sizeof fg);
  px=(chkr>=0)?(float)(chkc[chkr]*TS+4):64.f;py=13*TS-28;dead=0;
  B*b=&bs;if(b->alive&&b->awake){b->awake=0;b->hp=b->mhp;b->x=(float)(BR*TS-48-60);b->vx=-1;b->inv=0;b->t=0;b->ft=cur==7?180:120;}haveSafe=0;snapshot();}
-static void startlevel(int n){cur=n;theme(n);reset();setmusic(n);state=ST_PLAY;mclick=0;}
+static void pickvar(int n){LARGE_INTEGER t;QueryPerformanceCounter(&t);int r=(int)((unsigned)(t.QuadPart/997+rand()+tick)&0x7fffffff);
+ /* не повторяем вариант, который был в прошлый раз */
+ lvar=lvprev[n%10]?(lvprev[n%10]-1+1+r%(LVARS-1))%LVARS:r%LVARS;lvprev[n%10]=lvar+1;}
+static void startlevel(int n){pickvar(n);cur=n;theme(n);reset();setmusic(n);state=ST_PLAY;mclick=0;}
 static void kill(void){if(dead||devOn)return;dead=1;play(S_DIE);emit(px+12,py+14,30,RGB(90,160,255));}
 static void hurt(void){if(pinv>0||dead||devOn)return;if(--php<=0){php=0;kill();return;}pinv=80;vy=-6;play(S_HURT);emit(px+12,py+14,10,RGB(255,90,90));}
 static void volchg(int d){int v=vol+d;if(v<0)v=0;if(v>10)v=10;if(v!=vol){vol=v;setvol();save();}volT=70;}
