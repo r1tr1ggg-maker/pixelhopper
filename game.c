@@ -283,9 +283,9 @@ static void loadsave(void){char p[260];spath(p);FILE*f=fopen(p,"rb");if(!f)retur
    migrated=1;}}
  fclose(f);
  if(migrated){char q[270];strcpy(q,p);strcat(q,".bak");CopyFileA(p,q,FALSE);}}
-/* половина монет с мобов остаётся, если выйти из непройденного уровня */
+/* все монеты с мобов остаются, если выйти из непройденного уровня */
 static int mobc;
-static int keepmobs(void){int k=(state==ST_PLAY&&!won)?mobc/2:0;mobc=0;if(k>0){coins+=k;save();}return k;}
+static int keepmobs(void){int k=(state==ST_PLAY&&!won)?mobc:0;mobc=0;if(k>0){coins+=k;save();}return k;}
 /* ---------- level ---------- */
 static unsigned rs;static int rnd(int n){rs=rs*1103515245u+12345u;return(int)((rs>>16)%n);}
 static void emit(float x,float y,int n,COLORREF c){for(int i=0;i<n;i++)for(int k=0;k<200;k++)if(pt[k].life<=0){
