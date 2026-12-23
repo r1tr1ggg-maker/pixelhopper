@@ -6,6 +6,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#define TG_URL "https://t.me/+_KQLwRhJ1L5kYzc0"
+#ifdef __EMSCRIPTEN__
+EM_JS(void,openTg,(void),{var u="https://t.me/+_KQLwRhJ1L5kYzc0",w=window.open(u,"_blank");if(w)w.opener=null;else location.href=u;});
+#elif defined(_WIN32)
+#include <shellapi.h>
+static void openTg(void){ShellExecuteA(NULL,"open",TG_URL,NULL,NULL,SW_SHOWNORMAL);}
+#else
+static void openTg(void){}
+#endif
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "stb_vorbis.c"
@@ -463,7 +472,7 @@ static void setscr(int i){if(i<0||i>=nm)return;if(modes[i])lastw=i;scr=i;applysi
 static void resetprog(void){if(devOn)toggleDev();unl=1;memset(best,0,sizeof best);coins=0;memset(up,0,sizeof up);skinown=0;skinsel=0;sel=0;save();toast=140;toastT=L"Прогресс сброшен";}
 /* title screen */
 static void trect(int i,int*x,int*y,int*w,int*h){int t=MOY;*w=260;*h=40;
- switch(i){case 0:*x=VW/2-130;*y=t+322;break;case 1:*x=VW/2-130;*y=t+368;break;case 2:*x=VW/2-130;*y=t+414;break;
+ switch(i){case 0:*x=VW/2-130;*y=t+322;break;case 1:*x=VW/2-130;*y=t+368;break;case 2:*x=VW/2-130;*y=t+414;break;case 6:*x=VW/2+138;*y=t+322;*w=160;break;
   case 3:*x=14;*y=14;*w=130;*h=38;break;case 4:*x=VW-14-48-56;*y=56;*w=48;*h=48;break;default:*x=VW-14-48;*y=56;*w=48;*h=48;}}
 static void titleact(int i){switch(i){
  case 0:state=ST_MENU;sel=unl-1>9?9:unl-1;break;
@@ -471,13 +480,15 @@ static void titleact(int i){switch(i){
  case 2:modal=1;modalSel=1;break;
  case 3:prevState=ST_TITLE;state=ST_SHOP;tab=0;shsel=0;break;
  case 4:state=ST_MUS;musSel=mtrack;break;
+ case 6:openTg();break;
  default:state=ST_SET;setfocus=0;editNick=0;break;}}
 static void updtitle(void){
- if(pr[VK_DOWN])tfocus=(tfocus+1)%6;if(pr[VK_UP])tfocus=(tfocus+5)%6;
- if(pr[VK_RIGHT]&&tfocus>=3)tfocus=3+(tfocus-3+1)%3;if(pr[VK_LEFT]&&tfocus>=3)tfocus=3+(tfocus-3+2)%3;
+ if(pr[VK_DOWN])tfocus=tfocus==6?1:(tfocus+1)%6;if(pr[VK_UP])tfocus=tfocus==6?5:(tfocus+5)%6;
+ if(pr[VK_RIGHT]&&tfocus==0)tfocus=6;else if(pr[VK_LEFT]&&tfocus==6)tfocus=0;
+ if(pr[VK_RIGHT]&&tfocus>=3&&tfocus<6)tfocus=3+(tfocus-3+1)%3;if(pr[VK_LEFT]&&tfocus>=3&&tfocus<6)tfocus=3+(tfocus-3+2)%3;
  if(pr[VK_RETURN]||pr[VK_SPACE]){titleact(tfocus);return;}
- if(mmove){for(int i=0;i<6;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);if(inr(x,y,w,h))tfocus=i;}mmove=0;}
- if(mclick){for(int i=0;i<6;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);if(inr(x,y,w,h)){tfocus=i;mclick=0;titleact(i);return;}}mclick=0;}}
+ if(mmove){for(int i=0;i<7;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);if(inr(x,y,w,h))tfocus=i;}mmove=0;}
+ if(mclick){for(int i=0;i<7;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);if(inr(x,y,w,h)){tfocus=i;mclick=0;titleact(i);return;}}mclick=0;}}
 /* level select */
 static void updmenu(void){
  if(pr[VK_ESCAPE]){toTitle();return;}
@@ -758,9 +769,10 @@ static void drawtitle(HDC d){drawbg(d);int top=MOY,cx=VW/2;
  float ph=(tick%180)/36.f;int yo=(ph<1)?-(int)(sinf(ph*3.14159f)*46):0;
  drawHeroBig(d,cx,y0+yo,3);
  static const wchar_t*lb[3]={L"Играть",L"Сохраниться",L"Выйти из игры"};
- for(int i=0;i<6;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);int sl=(i==tfocus);
+ for(int i=0;i<7;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);int sl=(i==tfocus);
   if(i<3)btn(d,x,y,w,h,lb[i],sl,i==0);
   else if(i==3)btn(d,x,y,w,h,L"Магазин",sl,1);
+  else if(i==6){btn(d,x,y,w,h,L"",sl,1);ctext(d,fS,x+w/2,y+2,L"Настройка игры",RGB(255,255,255));ctext(d,fS,x+w/2,y+19,L"в ТГ канале",RGB(255,255,255));}
   else{btn(d,x,y,w,h,L"",sl,1);if(i==4)clefIcon(d,x+13,y+4,RGB(255,255,255));else gearIcon(d,x+w/2,y+h/2,17,RGB(255,255,255),sl?RGB(70,100,175):RGB(46,60,96));}}
  drawcoins(d);
  ctext(d,fX,VW/2,top+460,L"Стрелки — выбор · Enter — подтвердить · мышь",RGB(170,180,215));}
