@@ -1,0 +1,68 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Pixel Hopper</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#141637;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:bold 20px sans-serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.b{position:fixed;display:none;width:76px;height:76px;border-radius:50%;background:#0006;border:2px solid #fff8;align-items:center;justify-content:center;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2}
+#l{left:calc(16px + env(safe-area-inset-left))}#r{left:calc(110px + env(safe-area-inset-left))}#j{right:calc(20px + env(safe-area-inset-right));width:92px;height:92px}
+#m{bottom:auto;top:34px;right:calc(10px + env(safe-area-inset-right));width:44px;height:44px}
+#n{position:fixed;display:none;right:calc(10px + env(safe-area-inset-right));top:10px;padding:12px;z-index:3}
+#i{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px}
+#rot{display:none;position:fixed;inset:0;background:#141637;z-index:9;align-items:center;justify-content:center;text-align:center}
+@media(orientation:portrait){#rot{display:flex}}
+</style></head><body>
+<canvas id="canvas"></canvas>
+<div class="b" id="l" data-k="37">◀</div><div class="b" id="r" data-k="39">▶</div><div class="b" id="j" data-k="32">▲</div><div class="b" id="m" data-k="27">☰</div>
+<button id="n">⌨ Ник</button><input id="i" autocomplete="off" autocorrect="off" autocapitalize="off" maxlength="40">
+<div id="rot">Поверните телефон<br>горизонтально ↻</div>
+<pre id="err" style="position:fixed;left:0;top:0;right:0;margin:0;padding:8px;z-index:20;color:#fff;font:14px monospace;white-space:pre-wrap;pointer-events:none">Загрузка…</pre>
+<script>
+function phErr(m){document.getElementById('err').textContent+='\nОшибка: '+m}
+addEventListener('error',e=>phErr(e.message+' (строка '+e.lineno+')'));
+addEventListener('unhandledrejection',e=>phErr(String(e.reason&&e.reason.stack||e.reason)));
+</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),cv=$('canvas'),cx=cv.getContext('2d'),tc=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+const AC=new (window.AudioContext||window.webkitAudioContext)(),ch=[];
+const font=(h,w)=>w+' '+Math.round(h*.77)+'px "Segoe UI",-apple-system,Roboto,sans-serif';
+const chan=i=>ch[i]||(ch[i]={g:(()=>{const g=AC.createGain();g.connect(AC.destination);return g})()});
+function start(c,off){const s=AC.createBufferSource();s.buffer=c.buf;s.loop=c.loop;s.connect(c.g);s.start(0,off);c.s=s;c.t=AC.currentTime-off}
+function stop(c){if(c.s){c.s.stop();c.s=null}}
+window.PH={
+ measure(s,h,w){tc.font=font(h,w);return Math.ceil(tc.measureText(s).width)},
+ glyphs(s,h,wt,w,rows,out){tc.canvas.width=w;tc.canvas.height=rows;tc.font=font(h,wt);tc.fillStyle='#fff';tc.fillText(s,0,h*.8);const d=tc.getImageData(0,0,w,rows).data;for(let i=0;i<w*rows;i++)Module.HEAPU8[out+i]=d[i*4+3]},
+ present(p,w,h){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const im=cx.createImageData(w,h),d=im.data,m=Module.HEAPU32,o=p>>2;for(let i=0;i<w*h;i++){const v=m[o+i];d[i*4]=v>>16&255;d[i*4+1]=v>>8&255;d[i*4+2]=v&255;d[i*4+3]=255}cx.putImageData(im,0,0);$('err').textContent='';ui()},
+ write(i,data,loop){const c=chan(i);stop(c);c.buf=AC.createBuffer(1,data.length||1,22050);const f=c.buf.getChannelData(0);for(let k=0;k<data.length;k++)f[k]=data[k]/32768;c.loop=!!loop;c.pos=0;start(c,0)},
+ ctl(i,op,v){const c=chan(i);if(op===3)c.g.gain.value=v;else if(op===0&&c.s){c.pos=(AC.currentTime-c.t)%c.buf.duration;stop(c)}else if(op===1&&!c.s&&c.buf&&c.loop)start(c,c.pos||0);else if(op===2){stop(c);c.buf=null}},
+ store(p){try{localStorage.setItem('pixelhopper.sav',btoa(String.fromCharCode(...Module.FS.readFile(p))))}catch(e){}}
+};
+window.Module={canvas:cv,onAbort:w=>phErr("abort: "+w),printErr:t=>console.error(t),preRun:[()=>{Module.FS.mkdir('/save');try{const s=localStorage.getItem('pixelhopper.sav');if(s)Module.FS.writeFile('/save/.\\PixelHopper.sav',Uint8Array.from(atob(s),c=>c.charCodeAt(0)))}catch(e){}}],onRuntimeInitialized(){Module.ready=1}};
+const key=(k,on)=>Module.ready&&Module._ph_key(k,on),post=(m,w,x,y)=>Module.ready&&Module._ph_post(m,w,x|0,y|0);
+const tap=k=>{key(k,1);setTimeout(()=>key(k,0),60)};
+let held=new Set();
+function touches(e){e.preventDefault();const now=new Set();for(const t of e.touches){const el=document.elementFromPoint(t.clientX,t.clientY);if(el&&el.dataset.k)now.add(+el.dataset.k)}for(const k of held)if(!now.has(k))key(k,0);for(const k of now)if(!held.has(k))key(k,1);held=now}
+for(const t of ['touchstart','touchmove','touchend','touchcancel'])for(const b of document.querySelectorAll('.b'))b.addEventListener(t,touches,{passive:false});
+function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(AC.state!=='running')AC.resume()}
+for(const t of ['touchend','pointerup','keydown'])addEventListener(t,unlock,true);
+/* 5 нажатий на название, затем код */
+let taps=0,last=0;
+cv.addEventListener('pointerdown',e=>{e.preventDefault();if(Module.ready&&Module._ph_get(0)===3){const s=innerHeight/480,y=e.clientY/s,x=Math.abs(e.clientX-innerWidth/2)/s;
+ if(y<170&&x<260){taps=Date.now()-last<1500?taps+1:1;last=Date.now();if(taps===5){taps=0;setTimeout(()=>{if(prompt('Код разработчика')==='1356'){[49,51,53,54].forEach(k=>key(k,1));setTimeout(()=>[49,51,53,54].forEach(k=>key(k,0)),120)}},50)}}}
+ post(512,0,e.clientX,e.clientY);post(513,0,e.clientX,e.clientY)});
+for(const t of ['pointerup','pointercancel'])cv.addEventListener(t,e=>post(514,0,e.clientX,e.clientY));
+cv.addEventListener('pointermove',e=>post(512,0,e.clientX,e.clientY));
+/* ник: клавиатуру iOS открывает только прямое касание */
+const inp=$('i');let prev='';
+$('n').onclick=()=>{Module._ph_nick();inp.value=prev=' '.repeat(16);inp.focus()};
+inp.oninput=()=>{const v=inp.value;let i=0;while(i<v.length&&v[i]===prev[i])i++;for(let k=i;k<prev.length;k++)post(258,8,0,0);for(const c of v.slice(i))post(258,c.charCodeAt(0),0,0);prev=v};
+inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){tap(13);inp.blur()}};
+inp.onblur=()=>{if(Module.ready&&Module._ph_get(1))tap(13)};
+for(const t of ['keydown','keyup'])addEventListener(t,e=>{if(e.target!==inp){key(e.keyCode,t==='keydown');if(t==='keydown'&&e.key.length===1)post(258,e.key.charCodeAt(0),0,0)}});
+function ui(){const s=Module._ph_get(0);for(const b of document.querySelectorAll('.b'))b.style.display=s===1?'flex':'none';$('n').style.display=s===4?'block':'none'}
+addEventListener('resize',()=>setTimeout(()=>Module.ready&&Module._ph_resize(),200));
+})();
+</script>
+{{{ SCRIPT }}}
+</body></html>
