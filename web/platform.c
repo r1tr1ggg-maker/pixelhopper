@@ -6,8 +6,8 @@
 #include <math.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
-EM_JS(int,js_w,(void),{return innerWidth|0;});
-EM_JS(int,js_h,(void),{return innerHeight|0;});
+EM_JS(int,js_w,(void),{return document.getElementById("canvas").clientWidth|0;});
+EM_JS(int,js_h,(void),{return document.getElementById("canvas").clientHeight|0;});
 EM_JS(int,js_measure,(const unsigned short*s,int n,int h,int wt),{
   var p=arguments[0]>>1, len=arguments[1], str='';
   for(var i=0;i<len;i++)str+=String.fromCharCode(HEAPU16[p+i]);
