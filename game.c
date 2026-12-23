@@ -19,10 +19,12 @@ static void openTg(void){}
 #ifdef __EMSCRIPTEN__
 EM_JS(void,openPad,(void),{PH.editPad();});
 #define SF_BACK 7
+EM_JS(void,webLang,(int l),{PH.lang(arguments[0]);});
 #define RSTX (MOX+70)
 #else
 static void openPad(void){}
 #define SF_BACK 6
+static void webLang(int l){(void)l;}
 #define RSTX (MOX+190)
 #endif
 #define STB_VORBIS_NO_STDIO
@@ -64,7 +66,121 @@ static const float BS[10]={1.6f,1.8f,1.4f,1.6f,1.6f,1.9f,1.6f,2.2f,1.8f,1.8f};
 static int bosshp(int L){return 5+(L*7+4)/9;}
 /* способности босса: на уровнях 1 и 3 поменяны; скин и имя идут по номеру уровня */
 static int bossid(int L){return L==0?2:L==2?0:L;}
-static void lvname(int lv,wchar_t*o,int boss){static const wchar_t*suf[4]={L"",L" II",L" III",L" IV"};wcscpy(o,boss?BN[lv%10]:LN[lv%10]);wcscat(o,suf[(lv/10)%4]);}
+/* переводы: русский = українська */
+static int lang; /* 0 русский, 1 українська */
+static const wchar_t*TR[][2]={
+ {L"Зелёный луг",L"Зелений луг"},
+ {L"Жаркая пустыня",L"Спекотна пустеля"},
+ {L"Ледяные горы",L"Крижані гори"},
+ {L"Грибной лес",L"Грибний ліс"},
+ {L"Огненный вулкан",L"Вогняний вулкан"},
+ {L"Кристальная пещера",L"Кришталева печера"},
+ {L"Подводный риф",L"Підводний риф"},
+ {L"Космос",L"Космос"},
+ {L"Призрачный замок",L"Примарний замок"},
+ {L"Конфетная страна",L"Цукеркова країна"},
+ {L"Король слизней",L"Король слимаків"},
+ {L"Каменный скарабей",L"Кам’яний скарабей"},
+ {L"Снежный йети",L"Сніговий єті"},
+ {L"Грибной король",L"Грибний король"},
+ {L"Лавовый краб",L"Лавовий краб"},
+ {L"Летучий король",L"Летючий король"},
+ {L"Рыба-шар",L"Риба-куля"},
+ {L"Пришелец",L"Прибулець"},
+ {L"Король призраков",L"Король привидів"},
+ {L"Пончик-великан",L"Пончик-велетень"},
+ {L"Сердце",L"Серце"},
+ {L"+1 сердце: переживёшь удар",L"+1 серце: переживеш удар"},
+ {L"Двойной прыжок",L"Подвійний стрибок"},
+ {L"Второй прыжок прямо в воздухе",L"Другий стрибок просто в повітрі"},
+ {L"Магнит",L"Магніт"},
+ {L"Кристаллы летят к тебе",L"Кристали летять до тебе"},
+ {L"Сапоги скорости",L"Чоботи швидкості"},
+ {L"Бежишь быстрее",L"Біжиш швидше"},
+ {L"Пружины",L"Пружини"},
+ {L"Прыгаешь выше",L"Стрибаєш вище"},
+ {L"Золотой кошелёк",L"Золотий гаманець"},
+ {L"+25% монет за уровень",L"+25% монет за рівень"},
+ {L"Молот",L"Молот"},
+ {L"Двойной урон по боссу",L"Подвійна шкода босу"},
+ {L"Каска",L"Каска"},
+ {L"Защищает от шипов на головах монстров при прыжке на них",L"Захищає від шипів на монстрах, коли стрибаєш на них"},
+ {L"Звуковая волна",L"Звукова хвиля"},
+ {L"Прыжок на врага создаёт звуковую волну во все стороны",L"Стрибок на ворога пускає звукову хвилю в усі боки"},
+ {L"Всё идёт по плану",L"Все йде за планом"},
+ {L"Спасение при падении в яму (возвращает на платформу)",L"Порятунок у ямі (повертає на платформу)"},
+ {L"Обычный",L"Звичайний"},
+ {L"Военный",L"Військовий"},
+ {L"Скрипач",L"Скрипаль"},
+ {L"Гитарист",L"Гітарист"},
+ {L"Баянист",L"Баяніст"},
+ {L"Егор Летов",L"Єгор Лєтов"},
+ {L"Всё идёт по плану!",L"Все йде за планом!"},
+ {L"Режим разработчика: ВКЛ",L"Режим розробника: УВІМК"},
+ {L"Режим разработчика: ВЫКЛ",L"Режим розробника: ВИМК"},
+ {L"+%d монет с мобов",L"+%d монет з мобів"},
+ {L"Прогресс сброшен",L"Прогрес скинуто"},
+ {L"Прогресс сохранён",L"Прогрес збережено"},
+ {L"Жизни: %d",L"Життя: %d"},
+ {L"Каска: %d",L"Каска: %d"},
+ {L"Уровень %d · Esc — меню",L"Рівень %d · Esc — меню"},
+ {L"Контрольная точка!",L"Контрольна точка!"},
+ {L"Босс: %s",L"Бос: %s"},
+ {L"Уровень пройден!",L"Рівень пройдено!"},
+ {L"+%d монет",L"+%d монет"},
+ {L"Ты прошёл все уровни!",L"Ти пройшов усі рівні!"},
+ {L"Enter — в меню",L"Enter — у меню"},
+ {L"Упс! Возвращаемся…",L"Ой! Повертаємось…"},
+ {L"Жизни кончились! Уровень заново…",L"Життя скінчились! Рівень спочатку…"},
+ {L"Играть",L"Грати"},
+ {L"Сохраниться",L"Зберегтися"},
+ {L"Выйти из игры",L"Вийти з гри"},
+ {L"Магазин",L"Крамниця"},
+ {L"Настройка игры",L"Налаштування гри"},
+ {L"в ТГ канале",L"в ТГ каналі"},
+ {L"Стрелки — выбор · Enter — подтвердить · мышь",L"Стрілки — вибір · Enter — підтвердити · миша"},
+ {L"Выбор уровня",L"Вибір рівня"},
+ {L"Назад",L"Назад"},
+ {L"Уровень %d — %s",L"Рівень %d — %s"},
+ {L"Закрыто",L"Закрито"},
+ {L"Пройди предыдущий уровень, чтобы открыть",L"Пройди попередній рівень, щоб відкрити"},
+ {L"Стрелки / мышь — выбор · Enter — играть · Esc — назад",L"Стрілки / миша — вибір · Enter — грати · Esc — назад"},
+ {L"Улучшения",L"Покращення"},
+ {L"Способности",L"Здібності"},
+ {L"Скины",L"Скіни"},
+ {L"Макс",L"Макс"},
+ {L"Купить %d",L"Купити %d"},
+ {L"Меняет только внешний вид персонажа",L"Змінює лише вигляд персонажа"},
+ {L"Выбрано",L"Вибрано"},
+ {L"Выбрать",L"Вибрати"},
+ {L"Купить 75",L"Купити 75"},
+ {L"←→ вкладки · ↑↓ выбор · Enter — купить/выбрать · Esc — назад",L"←→ вкладки · ↑↓ вибір · Enter — купити/вибрати · Esc — назад"},
+ {L"Настройки",L"Налаштування"},
+ {L"версия 11.3",L"версія 11.3"},
+ {L"Экран",L"Екран"},
+ {L"Частота",L"Частота"},
+ {L"Громкость музыки",L"Гучність музики"},
+ {L"Никнейм",L"Нікнейм"},
+ {L"Приближение",L"Наближення"},
+ {L"Весь экран",L"Весь екран"},
+ {L"%d Гц",L"%d Гц"},
+ {L"(без ника)",L"(без ніка)"},
+ {L"Сбросить прогресс",L"Скинути прогрес"},
+ {L"Кнопки",L"Кнопки"},
+ {L"Ник: до 16 символов, кириллица и латиница · ↑↓ строки · ←→ значение",L"Нік: до 16 символів, кирилиця й латиниця · ↑↓ рядки · ←→ значення"},
+ {L"Егор Летов, «Моя оборона»",L"Єгор Лєтов, «Моя оборона»"},
+ {L"Музыка меню",L"Музика меню"},
+ {L"Играет по кругу",L"Грає по колу"},
+ {L"↑↓ выбор · Enter / клик — включить · Esc — назад",L"↑↓ вибір · Enter / клік — увімкнути · Esc — назад"},
+ {L"Точно хотите покинуть игру?",L"Точно хочете покинути гру?"},
+ {L"Сбросить весь прогресс?",L"Скинути весь прогрес?"},
+ {L"Уровни, монеты, покупки и скины будут удалены",L"Рівні, монети, покупки й скіни буде видалено"},
+ {L"Да",L"Так"},
+ {L"Нет",L"Ні"},
+ {L"Громкость: %d / 10",L"Гучність: %d / 10"},
+};
+static const wchar_t*tr(const wchar_t*s){if(!lang)return s;for(int i=0;i<(int)(sizeof TR/sizeof TR[0]);i++){const wchar_t*a=TR[i][0],*b=s;while(*a&&*a==*b){a++;b++;}if(*a==*b)return TR[i][1];}return s;}
+static void lvname(int lv,wchar_t*o,int boss){static const wchar_t*suf[4]={L"",L" II",L" III",L" IV"};wcscpy(o,tr(boss?BN[lv%10]:LN[lv%10]));wcscat(o,suf[(lv/10)%4]);}
 typedef struct{const wchar_t*n,*d;int mx,p[5];COLORREF c;}It;
 static const It IT[10]={
 {L"Сердце",L"+1 сердце: переживёшь удар",3,{100,250,500},RGB(230,60,80)},
@@ -114,7 +230,7 @@ static void star(HDC d,int cx,int cy,int r,COLORREF c){POINT p[10];for(int i=0;i
 static int cl(int v){return v<0?0:v>255?255:v;}
 static COLORREF lerp(COLORREF a,COLORREF b,float f){return RGB((int)(GetRValue(a)+(GetRValue(b)-GetRValue(a))*f),(int)(GetGValue(a)+(GetGValue(b)-GetGValue(a))*f),(int)(GetBValue(a)+(GetBValue(b)-GetBValue(a))*f));}
 static COLORREF br(COLORREF c,int k){return RGB(cl(GetRValue(c)+k),cl(GetGValue(c)+k),cl(GetBValue(c)+k));}
-static void txt(HDC d,HFONT f,int x,int y,const wchar_t*s,COLORREF c){SelectObject(d,f);SetTextColor(d,RGB(15,15,40));TextOutW(d,x+2,y+2,s,(int)wcslen(s));SetTextColor(d,c);TextOutW(d,x,y,s,(int)wcslen(s));}
+static void txt(HDC d,HFONT f,int x,int y,const wchar_t*s,COLORREF c){s=tr(s);SelectObject(d,f);SetTextColor(d,RGB(15,15,40));TextOutW(d,x+2,y+2,s,(int)wcslen(s));SetTextColor(d,c);TextOutW(d,x,y,s,(int)wcslen(s));}
 /* ---------- sprites ---------- */
 static COLORREF pc(char c){switch(c){
 case 'B':return RGB(60,130,240);case 'D':return RGB(30,70,170);case 'L':return RGB(150,205,255);
@@ -282,28 +398,40 @@ static void startaudio(void){mksnd();for(int i=0;i<6;i++)openwav(&wo[i]);openwav
 static void spath(char*p){p[0]=0;GetEnvironmentVariableA("APPDATA",p,200);strcat(p,"\\PixelHopper.sav");}
 #define MAGIC 0x50483337
 static int migrated;
-static void save(void){char p[260];spath(p);FILE*f=fopen(p,"wb");if(!f)return;
+/* ПРАВИЛА СОХРАНЕНИЯ, чтобы у игроков не пропадал прогресс:
+   - не менять путь к файлу, MAGIC, порядок и размер уже записанных полей;
+   - новые данные дописывать только в конец (после zi) и читать перед tail;
+   - best[] и up[] в файле всегда по 10 чисел: дополнительные уровни и способности писать в конец;
+   - новые скины добавлять в конец списка (старые номера не менять) и увеличить SKINS. */
+#define SKINS 6
+static unsigned char tail[1024];static int tailn; /* данные более новой версии сохраняются как есть */
+static int goodsave(const char*p){FILE*f=fopen(p,"rb");if(!f)return 0;char b[88];int mg=0,n=(int)fread(b,1,88,f);fclose(f);memcpy(&mg,b,4);return n==88&&(mg==MAGIC||mg==0x50483336);}
+static void save(void){char p[260],q[270];spath(p);strcpy(q,p);strcat(q,".bak");if(goodsave(p))CopyFileA(p,q,FALSE);FILE*f=fopen(p,"wb");if(!f)return;
  int mg=MAGIC,sm=modes[scr],c=devOn?sv_coins:coins,u=devOn?sv_unl:unl,own=devOn?sv_own:skinown,ssel=devOn?sv_sel:skinsel;
  int*bb=devOn?sv_best:best,*uu=devOn?sv_up:up;
  fwrite(&mg,4,1,f);fwrite(&u,4,1,f);fwrite(bb,4,10,f);fwrite(&vol,4,1,f);fwrite(&sm,4,1,f);fwrite(&c,4,1,f);fwrite(uu,4,10,f);
- fwrite(&own,4,1,f);fwrite(&ssel,4,1,f);fwrite(&mtrack,4,1,f);fwrite(&hzi,4,1,f);fwrite(nick,2,17,f);fwrite(&zi,4,1,f);fclose(f);}
-static void loadsave(void){char p[260];spath(p);FILE*f=fopen(p,"rb");if(!f)return;int first=0;
+ fwrite(&own,4,1,f);fwrite(&ssel,4,1,f);fwrite(&mtrack,4,1,f);fwrite(&hzi,4,1,f);fwrite(nick,2,17,f);fwrite(&zi,4,1,f);fwrite(&lang,4,1,f);fwrite(tail,1,tailn,f);fclose(f);}
+static int readsave(const char*p){FILE*f=fopen(p,"rb");if(!f)return 0;int first=0,done=0;
  if(fread(&first,4,1,f)==1){
   if(first==MAGIC||first==0x50483336){int ver=(first==MAGIC),u=1,b[10]={0},v=7,sm=150,c=0,uu[10]={0},nu=ver?10:7;
    int ok=fread(&u,4,1,f)==1&&fread(b,4,10,f)==10&&fread(&v,4,1,f)==1&&fread(&sm,4,1,f)==1&&fread(&c,4,1,f)==1&&(int)fread(uu,4,nu,f)==nu;
-   if(ok){if(u>=1&&u<=10)unl=u;if(v>=0&&v<=10)vol=v;memcpy(best,b,sizeof b);savedmode=sm;if(c>=0)coins=c;
-    for(int i=0;i<10;i++)up[i]=(uu[i]>=0&&uu[i]<=IT[i].mx)?uu[i]:0;
+   if(ok){done=1;if(u>=1)unl=u>10?10:u;if(v>=0&&v<=10)vol=v;memcpy(best,b,sizeof b);savedmode=sm;if(c>=0)coins=c;
+    for(int i=0;i<10;i++)up[i]=uu[i]<0?0:uu[i]>IT[i].mx?IT[i].mx:uu[i];
     if(ver){int own=0,ssel=0,mt=0,hz=0;wchar_t nk[17]={0};
      if(fread(&own,4,1,f)==1&&fread(&ssel,4,1,f)==1&&fread(&mt,4,1,f)==1&&fread(&hz,4,1,f)==1&&fread(nk,2,17,f)==17){
-      if(own>=0&&own<64)skinown=own&0x3E;if(ssel>=0&&ssel<=5&&(ssel==0||(skinown&(1<<ssel))))skinsel=ssel;
+      if(own>=0)skinown=own&~1;if(ssel>=0&&ssel<SKINS&&(ssel==0||(skinown&(1<<ssel))))skinsel=ssel;
       if(mt>=0&&mt<=3)mtrack=mt;if(hz>=0&&hz<6)hzi=hz;nk[16]=0;wcscpy(nick,nk);
-      {int z=1;if(fread(&z,4,1,f)==1&&z>=0&&z<6)zi=z;}}}}}
-  else{int u=first,b[35]={0},v=7,sm=150;
+      {int z=1;if(fread(&z,4,1,f)==1){if(z>=0&&z<6)zi=z;int lg=0;if(fread(&lg,4,1,f)==1){lang=lg==1;tailn=(int)fread(tail,1,sizeof tail,f);}}}}}}}
+  else if(first==0x50483335||(first>=1&&first<=10)){int u=first,b[35]={0},v=7,sm=150;
    if(first==0x50483335){fread(&u,4,1,f);fread(b,4,35,f);}else fread(b,4,10,f);
    if(fread(&v,4,1,f)==1&&fread(&sm,4,1,f)==1){if(v>=0&&v<=10)vol=v;savedmode=sm;}
    migrated=1;}}
  fclose(f);
- if(migrated){char q[270];strcpy(q,p);strcat(q,".bak");CopyFileA(p,q,FALSE);}}
+ if(migrated){char q[270];strcpy(q,p);strcat(q,".bak");CopyFileA(p,q,FALSE);}
+ return done||migrated;}
+/* если основной файл повреждён или неизвестен, откладываем его копию и берём резервную */
+static void loadsave(void){char p[260],q[270];spath(p);if(readsave(p))return;
+ strcpy(q,p);strcat(q,".bad");CopyFileA(p,q,FALSE);strcpy(q,p);strcat(q,".bak");readsave(q);}
 /* все монеты с мобов остаются, если выйти из непройденного уровня */
 static int mobc;
 static int keepmobs(void){int k=(state==ST_PLAY&&!won)?mobc:0;mobc=0;if(k>0){coins+=k;save();}return k;}
@@ -412,7 +540,7 @@ static void bossupd(void){B*b=&bs;if(!b->alive)return;
 static void toTitle(void){state=ST_TITLE;theme(0);tfocus=0;usemus(menumus());}
 static void goLevels(void){state=ST_MENU;usemus(menumus());}
 static void updplay(void){
- if(pr[VK_ESCAPE]){static wchar_t msg[48];int k=keepmobs();if(k){wsprintfW(msg,L"+%d монет с мобов",k);toast=140;toastT=msg;}sel=cur;goLevels();return;}
+ if(pr[VK_ESCAPE]){static wchar_t msg[48];int k=keepmobs();if(k){wsprintfW(msg,tr(L"+%d монет с мобов"),k);toast=140;toastT=msg;}sel=cur;goLevels();return;}
  if(banner>0)banner--;if(pinv>0)pinv--;if(cpT>0)cpT--;
  if(dead){if(++dead>70){lives--;if(lives<=0)reset();else respawn();usemus(cur);}return;}
  if(won){winT++;if(winT>170||pr[VK_RETURN]||pr[VK_SPACE]){sel=cur<9?cur+1:cur;goLevels();}return;}
@@ -542,8 +670,9 @@ static void updset(void){
  if(editNick){if(pr[VK_ESCAPE]||pr[VK_RETURN]){editNick=0;save();return;}
   if(mclick&&!inr(MOX+190,MOY+246,260,36)){editNick=0;save();}else{mclick=0;mmove=0;return;}}
  if(pr[VK_ESCAPE]){state=ST_TITLE;return;}
- if(pr[VK_DOWN]&&setfocus<SF_BACK)setfocus++;if(pr[VK_UP]&&setfocus>0)setfocus--;
+ if(pr[VK_DOWN]&&setfocus<SF_BACK)setfocus++;if(pr[VK_UP]&&setfocus>-1)setfocus--;
  int dl=(pr[VK_RIGHT]?1:0)-(pr[VK_LEFT]?1:0);
+ if((setfocus==-1&&(dl||pr[VK_RETURN]||pr[VK_SPACE]))||(mclick&&inr(VW-144,10,130,36))){lang^=1;webLang(lang);mclick=0;save();return;}
  if(dl){if(setfocus==0)setscr((scr+dl+nm)%nm);else if(setfocus==1){hzi=(hzi+dl+6)%6;save();}
   else if(setfocus==2){int v=vol+dl;if(v<0)v=0;if(v>10)v=10;if(v!=vol){vol=v;setvol();save();}}
   else if(setfocus==4){int v=zi+dl;if(v<0)v=0;if(v>5)v=5;if(v!=zi){zi=v;save();}}}
@@ -664,7 +793,7 @@ static void amb(HDC d,int lv){
 #define LP(o,c) ((o)+((c)-(o))*A)
 /* ---------- helpers for UI drawing ---------- */
 static void ctext(HDC d,HFONT f,int cx,int y,const wchar_t*t,COLORREF c){SetTextAlign(d,TA_CENTER);txt(d,f,cx,y,t,c);SetTextAlign(d,TA_LEFT);}
-static void ttxt(HDC d,HFONT f,int cx,int y,const wchar_t*t,COLORREF c,COLORREF o,int th){SelectObject(d,f);SetTextAlign(d,TA_CENTER);SetTextColor(d,o);
+static void ttxt(HDC d,HFONT f,int cx,int y,const wchar_t*t,COLORREF c,COLORREF o,int th){t=tr(t);SelectObject(d,f);SetTextAlign(d,TA_CENTER);SetTextColor(d,o);
  for(int a=-th;a<=th;a+=th)for(int b=-th;b<=th;b+=th)if(a||b)TextOutW(d,cx+a,y+b,t,(int)wcslen(t));
  SetTextColor(d,c);TextOutW(d,cx,y,t,(int)wcslen(t));SetTextAlign(d,TA_LEFT);}
 static void btn(HDC d,int x,int y,int w,int h,const wchar_t*t,int sl,int prim){
@@ -758,7 +887,7 @@ static void drawplay(HDC scr_){HDC d=scr_;
  for(int q=0;q<24;q++)if(pj[q].life>0){int X=(int)LP(pj[q].ox,pj[q].x)-ox,Y=(int)LP(pj[q].oy,pj[q].y);ell(d,X-7,Y-7,14,14,RGB(255,110,40));ell(d,X-3,Y-4,6,6,RGB(255,230,120));}
  for(int q=0;q<96;q++)if(fg[q].t>0)spr(d,&gem,(int)LP(fg[q].ox,fg[q].x)-12-ox,(int)LP(fg[q].oy,fg[q].y)-12);
  if(!dead&&!(pinv&&(pinv/4)%2)){int fr=!onground?2:(vx!=0?(tick/6)%2:0);int hx=(int)ipx-ox,hy=(int)ipy;drawHero(d,hx,hy,face<0,fr);
-  if(nick[0]){SetTextAlign(d,TA_CENTER);txt(d,fX,hx+12,hy-20,nick,RGB(255,255,255));SetTextAlign(d,TA_LEFT);}}
+  if(nick[0]){SetTextAlign(d,TA_CENTER);{int l=lang;lang=0;txt(d,fX,hx+12,hy-20,nick,RGB(255,255,255));lang=l;}SetTextAlign(d,TA_LEFT);}}
  drawfxworld(d,ox);
  for(int k=0;k<200;k++)if(pt[k].life>0){int sz=pt[k].life>10?4:2;rect(d,(int)pt[k].x-ox,(int)pt[k].y,sz,sz,pt[k].c);}
  amb(d,cur);
@@ -769,13 +898,13 @@ static void drawplay(HDC scr_){HDC d=scr_;
  rect(d,VW/2-80,4,160,5,RGB(30,30,60));rect(d,VW/2-80,4,(int)(160*px/(LW*TS)),5,RGB(120,230,140));
  spr(d,&gem,10,6);wsprintfW(b,L"%d",score);txt(d,fM,40,6,b,RGB(255,255,255));
  for(int i=0;i<1+up[0];i++)heart(d,10+i*24,38,18,i<php?RGB(230,60,80):RGB(70,40,55));
- wsprintfW(b,L"Жизни: %d",lives);txt(d,fS,10,62,b,RGB(255,255,255));
- if(hcharge>0){wsprintfW(b,L"Каска: %d",hcharge);txt(d,fS,10,82,b,RGB(170,210,140));}
+ wsprintfW(b,tr(L"Жизни: %d"),lives);txt(d,fS,10,62,b,RGB(255,255,255));
+ if(hcharge>0){wsprintfW(b,tr(L"Каска: %d"),hcharge);txt(d,fS,10,82,b,RGB(170,210,140));}
  if(devOn)txt(d,fS,10,102,L"DEV",RGB(255,120,120));
- wsprintfW(b,L"Уровень %d · Esc — меню",cur+1);SetTextAlign(d,TA_RIGHT);txt(d,fS,VW-10,10,b,RGB(255,255,255));SetTextAlign(d,TA_CENTER);
+ wsprintfW(b,tr(L"Уровень %d · Esc — меню"),cur+1);SetTextAlign(d,TA_RIGHT);txt(d,fS,VW-10,10,b,RGB(255,255,255));SetTextAlign(d,TA_CENTER);
  if(cpT>0)txt(d,fM,VW/2,110+oy,L"Контрольная точка!",RGB(120,255,140));
- if(banner>0){wchar_t q[64];lvname(cur,q,1);wsprintfW(b,L"Босс: %s",q);txt(d,fM,VW/2,80+oy,b,RGB(255,235,90));}
- if(won){txt(d,fB,VW/2,140+oy,L"Уровень пройден!",RGB(255,235,90));wsprintfW(b,L"+%d монет",gain);txt(d,fM,VW/2,205+oy,b,RGB(255,215,0));txt(d,fM,VW/2,238+oy,cur==9?L"Ты прошёл все уровни!":L"Enter — в меню",RGB(255,255,255));}
+ if(banner>0){wchar_t q[64];lvname(cur,q,1);wsprintfW(b,tr(L"Босс: %s"),q);txt(d,fM,VW/2,80+oy,b,RGB(255,235,90));}
+ if(won){txt(d,fB,VW/2,140+oy,L"Уровень пройден!",RGB(255,235,90));wsprintfW(b,tr(L"+%d монет"),gain);txt(d,fM,VW/2,205+oy,b,RGB(255,215,0));txt(d,fM,VW/2,238+oy,cur==9?L"Ты прошёл все уровни!":L"Enter — в меню",RGB(255,255,255));}
  if(dead)txt(d,fM,VW/2,200+oy,lives>1?L"Упс! Возвращаемся…":L"Жизни кончились! Уровень заново…",RGB(255,255,255));
  SetTextAlign(d,TA_LEFT);}
 /* ---------- menu drawing ---------- */
@@ -805,7 +934,7 @@ static void drawmenu(HDC d){drawbg(d);wchar_t b[128];
    ell(d,X+42,Y+26,20,26,RGB(170,170,185));ell(d,X+47,Y+32,10,16,RGB(30,30,45));rect(d,X+38,Y+42,28,22,RGB(210,170,60));rect(d,X+49,Y+49,6,8,RGB(60,45,20));}
   wsprintfW(b,L"%d",i+1);txt(d,fM,X+6,Y+2,b,RGB(255,255,255));
   if(best[i]>0){star(d,X+86,Y+14,11,RGB(255,215,0));spr(d,&gem,X+3,Y+70);wsprintfW(b,L"%d",best[i]-1);txt(d,fS,X+30,Y+73,b,RGB(255,255,255));}}
- if(sel<unl){wchar_t q[64];lvname(sel,q,0);wsprintfW(b,L"Уровень %d — %s",sel+1,q);ctext(d,fM,VW/2,MOY+312,b,RGB(255,255,255));lvname(sel,q,1);wsprintfW(b,L"Босс: %s",q);ctext(d,fS,VW/2,MOY+344,b,RGB(255,220,120));}
+ if(sel<unl){wchar_t q[64];lvname(sel,q,0);wsprintfW(b,tr(L"Уровень %d — %s"),sel+1,q);ctext(d,fM,VW/2,MOY+312,b,RGB(255,255,255));lvname(sel,q,1);wsprintfW(b,tr(L"Босс: %s"),q);ctext(d,fS,VW/2,MOY+344,b,RGB(255,220,120));}
  else{ctext(d,fM,VW/2,MOY+312,L"Закрыто",RGB(200,200,215));ctext(d,fS,VW/2,MOY+344,L"Пройди предыдущий уровень, чтобы открыть",RGB(255,220,120));}
  ctext(d,fS,VW/2,MOY+440,L"Стрелки / мышь — выбор · Enter — играть · Esc — назад",RGB(190,200,230));}
 static void drawshop(HDC d){drawbg(d);wchar_t b[96];
@@ -820,24 +949,24 @@ static void drawshop(HDC d){drawbg(d);wchar_t b[96];
    icon(d,it,X+10,Y+4);txt(d,fM,X+54,Y-1,IT[it].n,RGB(255,255,255));txt(d,fX,X+54,Y+24,IT[it].d,RGB(190,200,230));
    wsprintfW(b,L"%d/%d",up[it],IT[it].mx);ctext(d,fS,X+440,Y+10,b,RGB(255,220,120));
    rect(d,bx,Y+5,108,30,mxl?RGB(60,60,80):can?RGB(255,215,0):RGB(130,60,60));rect(d,bx+2,Y+7,104,26,mxl?RGB(45,45,60):can?RGB(50,150,70):RGB(86,38,44));
-   if(mxl)wsprintfW(b,L"Макс");else wsprintfW(b,L"Купить %d",p);ctext(d,fS,bx+54,Y+11,b,RGB(255,255,255));}
+   if(mxl)wsprintfW(b,tr(L"Макс"));else wsprintfW(b,tr(L"Купить %d"),p);ctext(d,fS,bx+54,Y+11,b,RGB(255,255,255));}
   else{int own=(i==0)||(skinown&(1<<i)),cur_=(skinsel==i);rect(d,X+10,Y+4,32,32,RGB(20,22,55));Spr*sp=heroSpr(i,0,0);spr(d,sp,X+10+(i?0:4),Y+6);
    txt(d,fM,X+54,Y-1,SKN[i],RGB(255,255,255));txt(d,fX,X+54,Y+24,L"Меняет только внешний вид персонажа",RGB(190,200,230));
    int can=own||coins>=75;
    rect(d,bx,Y+5,108,30,cur_?RGB(60,60,80):can?RGB(255,215,0):RGB(130,60,60));rect(d,bx+2,Y+7,104,26,cur_?RGB(45,45,60):own?RGB(50,100,190):can?RGB(50,150,70):RGB(86,38,44));
-   if(cur_)wsprintfW(b,L"Выбрано");else if(own)wsprintfW(b,L"Выбрать");else wsprintfW(b,L"Купить 75");ctext(d,fS,bx+54,Y+11,b,RGB(255,255,255));}}
+   if(cur_)wsprintfW(b,tr(L"Выбрано"));else if(own)wsprintfW(b,tr(L"Выбрать"));else wsprintfW(b,tr(L"Купить 75"));ctext(d,fS,bx+54,Y+11,b,RGB(255,255,255));}}
  btn(d,VW/2-90,MOY+426,180,38,L"Назад",0,0);
  ctext(d,fX,VW/2,MOY+466,L"←→ вкладки · ↑↓ выбор · Enter — купить/выбрать · Esc — назад",RGB(170,180,215));}
 static void drawset(HDC d){drawbg(d);wchar_t b[64];
- ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));txt(d,fX,10,10,L"версия 11.3",RGB(255,255,255));
+ ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));btn(d,VW-144,10,130,36,L"",setfocus==-1,1);ctext(d,fS,VW-79,18+pressDy,lang?L"Мова: UA":L"Язык: RU",RGB(255,255,255));txt(d,fX,10,10,L"версия 11.3",RGB(255,255,255));
  static const wchar_t*lab[5]={L"Экран",L"Частота",L"Громкость музыки",L"Никнейм",L"Приближение"};static const int ly[5]={82,142,202,254,306};
  for(int i=0;i<5;i++){if(setfocus==i)txt(d,fM,MOX+8,MOY+ly[i]-8,L"›",RGB(255,215,0));txt(d,fS,MOX+30,MOY+ly[i],lab[i],RGB(255,255,255));}
- for(int i=0;i<nm;i++){wchar_t tmp[32];if(modes[i]==0)wsprintfW(tmp,L"Весь экран");else if(modes[i]==1920)wsprintfW(tmp,L"1920×1080");else wsprintfW(tmp,L"%d×%d",BW*modes[i]/100,BH*modes[i]/100);btn(d,sbx(i),MOY+74,bw(i),34,tmp,i==scr,1);}
- for(int i=0;i<6;i++){wsprintfW(b,L"%d Гц",HZ[i]);btn(d,MOX+170+i*70,MOY+134,64,34,b,i==hzi,1);}
+ for(int i=0;i<nm;i++){wchar_t tmp[32];if(modes[i]==0)wsprintfW(tmp,tr(L"Весь экран"));else if(modes[i]==1920)wsprintfW(tmp,L"1920×1080");else wsprintfW(tmp,L"%d×%d",BW*modes[i]/100,BH*modes[i]/100);btn(d,sbx(i),MOY+74,bw(i),34,tmp,i==scr,1);}
+ for(int i=0;i<6;i++){wsprintfW(b,tr(L"%d Гц"),HZ[i]);btn(d,MOX+170+i*70,MOY+134,64,34,b,i==hzi,1);}
  rect(d,MOX+190,MOY+206,240,14,RGB(50,50,85));rect(d,MOX+190,MOY+206,vol*24,14,RGB(255,200,60));rect(d,MOX+190+vol*24-4,MOY+200,8,26,RGB(255,255,255));
  wsprintfW(b,L"%d",vol);txt(d,fM,MOX+446,MOY+198,b,RGB(255,255,255));
  rect(d,MOX+190,MOY+246,260,36,editNick?RGB(255,215,0):RGB(95,110,150));rect(d,MOX+192,MOY+248,256,32,RGB(24,28,64));
- if(nick[0]||editNick){wchar_t tb[24];wcscpy(tb,nick);if(editNick&&(tick/30)%2)wcscat(tb,L"|");txt(d,fS,MOX+200,MOY+255,tb,RGB(255,255,255));}else txt(d,fS,MOX+200,MOY+255,L"(без ника)",RGB(120,130,170));
+ if(nick[0]||editNick){wchar_t tb[24];wcscpy(tb,nick);if(editNick&&(tick/30)%2)wcscat(tb,L"|");{int l=lang;lang=0;txt(d,fS,MOX+200,MOY+255,tb,RGB(255,255,255));lang=l;}}else txt(d,fS,MOX+200,MOY+255,L"(без ника)",RGB(120,130,170));
  for(int i=0;i<6;i++){wsprintfW(b,L"%d%%",ZM[i]);btn(d,MOX+170+i*70,MOY+298,64,34,b,i==zi,1);}
  {int rc=(setfocus==5);btn(d,RSTX,MOY+352,220,38,L"Сбросить прогресс",rc,0);}
  if(SF_BACK==7)btn(d,MOX+310,MOY+352,220,38,L"Кнопки",setfocus==6,1);
@@ -858,7 +987,7 @@ static void drawmodal(HDC d){BLENDFUNCTION bf;bf.BlendOp=AC_SRC_OVER;bf.BlendFla
  ctext(d,fM,VW/2,y0+22,modal==1?L"Точно хотите покинуть игру?":L"Сбросить весь прогресс?",RGB(255,255,255));
  if(modal==2)ctext(d,fX,VW/2,y0+62,L"Уровни, монеты, покупки и скины будут удалены",RGB(190,200,230));
  btn(d,VW/2-150,VH/2+16,130,40,L"Да",modalSel==0,1);btn(d,VW/2+20,VH/2+16,130,40,L"Нет",modalSel==1,1);}
-static void drawtoast(HDC d){SetBkMode(d,TRANSPARENT);SelectObject(d,fM);SIZE z;GetTextExtentPoint32W(d,toastT,(int)wcslen(toastT),&z);int w=z.cx+40,x=VW/2-w/2,y=VH-70;
+static void drawtoast(HDC d){SetBkMode(d,TRANSPARENT);SelectObject(d,fM);SIZE z;const wchar_t*tt=tr(toastT);GetTextExtentPoint32W(d,tt,(int)wcslen(tt),&z);int w=z.cx+40,x=VW/2-w/2,y=VH-70;
  rect(d,x-2,y-2,w+4,40,RGB(255,215,0));rect(d,x,y,w,36,RGB(30,36,80));ctext(d,fM,VW/2,y+3,toastT,RGB(255,255,255));}
 /* ---------- window + main loop ---------- */
 static void mpos(LPARAM l){int x=(short)LOWORD(l),y=(short)HIWORD(l);mx=dw>0?(int)((x-dx)*(float)VW/dw):x;my=dh>0?(int)((y-dy)*(float)VH/dh):y;}
@@ -885,12 +1014,12 @@ static void logicStep(void){
  if(state!=ST_SET)chn=0;}
 static void renderFrame(void){HDC d=mdc;
  switch(state){case ST_PLAY:drawplay(d);break;case ST_TITLE:drawtitle(d);break;case ST_MENU:drawmenu(d);break;case ST_SHOP:drawshop(d);break;case ST_SET:drawset(d);break;default:drawmus(d);}
- if(volT>0&&state!=ST_PLAY){wchar_t b[40];wsprintfW(b,L"Громкость: %d / 10",vol);ctext(d,fS,VW/2,VH-30,b,RGB(255,255,255));}
+ if(volT>0&&state!=ST_PLAY){wchar_t b[40];wsprintfW(b,tr(L"Громкость: %d / 10"),vol);ctext(d,fS,VW/2,VH-30,b,RGB(255,255,255));}
  if(toast>0&&state!=ST_PLAY)drawtoast(d);else if(toast>0)drawtoast(d);
  if(modal)drawmodal(d);
  StretchBlt(gdc,0,0,dw,dh,mdc,0,0,VW,VH,SRCCOPY);}
 int WINAPI WinMain(HINSTANCE hi,HINSTANCE pi,LPSTR cl_,int sh0){
- SetProcessDPIAware();loadsave();
+ SetProcessDPIAware();loadsave();webLang(lang);
  {int sw=GetSystemMetrics(SM_CXSCREEN),sh=GetSystemMetrics(SM_CYSCREEN);static const int sc[3]={100,150,200};nm=0;
   for(int i=0;i<3;i++)if(i==0||(BW*sc[i]/100+20<=sw&&BH*sc[i]/100+70<=sh))modes[nm++]=sc[i];if(sw>=1920&&sh>=1080)modes[nm++]=1920;modes[nm++]=0;}
  scr=0;for(int i=0;i<nm;i++)if(modes[i]==savedmode)scr=i;
