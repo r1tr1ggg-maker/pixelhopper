@@ -52,9 +52,9 @@ static const wchar_t*BN[10]={L"Король слизней",L"Каменный �
 static const int BK[10]={1,2,0,1,2,3,3,3,3,1};
 static const float BS[10]={1.6f,1.8f,1.4f,1.6f,1.6f,1.9f,1.6f,2.2f,1.8f,1.8f};
 static int bosshp(int L){return 5+(L*7+4)/9;}
-/* какой босс стоит на уровне: 1-й и 3-й поменяны местами */
+/* способности босса: на уровнях 1 и 3 поменяны; скин и имя идут по номеру уровня */
 static int bossid(int L){return L==0?2:L==2?0:L;}
-static void lvname(int lv,wchar_t*o,int boss){static const wchar_t*suf[4]={L"",L" II",L" III",L" IV"};wcscpy(o,boss?BN[bossid(lv%10)]:LN[lv%10]);wcscat(o,suf[(lv/10)%4]);}
+static void lvname(int lv,wchar_t*o,int boss){static const wchar_t*suf[4]={L"",L" II",L" III",L" IV"};wcscpy(o,boss?BN[lv%10]:LN[lv%10]);wcscat(o,suf[(lv/10)%4]);}
 typedef struct{const wchar_t*n,*d;int mx,p[5];COLORREF c;}It;
 static const It IT[10]={
 {L"Сердце",L"+1 сердце: переживёшь удар",3,{100,250,500},RGB(230,60,80)},
@@ -736,7 +736,7 @@ static void drawplay(HDC scr_){HDC d=scr_;
   spr(d,&blob[e->vx>0][(tick/10)%2],X,Y);
   if(e->type==2)for(int k=0;k<3;k++)poly3(d,X+2+k*9,Y+1,X+7+k*9,Y-9,X+12+k*9,Y+1,RGB(225,228,240));}
  if(bs.alive){int bx_=(int)LP(bs.ox,bs.x)-ox,by_=(int)LP(bs.oy,bs.y);
-  if(!(bs.inv&&(bs.inv/4)%2))drawBossL(d,bs.type,bx_,by_,bs.vx>0?1:-1,bs.t);
+  if(!(bs.inv&&(bs.inv/4)%2))drawBossL(d,cur%10,bx_,by_,bs.vx>0?1:-1,bs.t);
   if(bs.awake){int Y=by_-14;for(int i=0;i<bs.mhp;i++)rect(d,bx_+i*(48/bs.mhp),Y,48/bs.mhp-1,5,i<bs.hp?RGB(80,220,80):RGB(70,40,40));}}
  for(int q=0;q<24;q++)if(pj[q].life>0){int X=(int)LP(pj[q].ox,pj[q].x)-ox,Y=(int)LP(pj[q].oy,pj[q].y);ell(d,X-7,Y-7,14,14,RGB(255,110,40));ell(d,X-3,Y-4,6,6,RGB(255,230,120));}
  for(int q=0;q<96;q++)if(fg[q].t>0)spr(d,&gem,(int)LP(fg[q].ox,fg[q].x)-12-ox,(int)LP(fg[q].oy,fg[q].y)-12);
@@ -783,7 +783,7 @@ static void drawmenu(HDC d){drawbg(d);wchar_t b[128];
   rect(d,X-3,Y-3,110,102,i==sel?RGB(255,215,0):RGB(60,60,90));
   rect(d,X,Y,104,48,h->s0);rect(d,X,Y+48,104,48,h->s1);rect(d,X,Y+72,104,6,h->g1);rect(d,X,Y+78,104,18,h->dr);
   ell(d,X+60,Y+16,30,16,h->h2);
-  drawBossL(d,bossid(i),X+28,Y+28,1,tick);
+  drawBossL(d,i,X+28,Y+28,1,tick);
   if(lock){for(int yy=0;yy<96;yy+=4)rect(d,X,Y+yy,104,3,RGB(30,30,45));
    ell(d,X+42,Y+26,20,26,RGB(170,170,185));ell(d,X+47,Y+32,10,16,RGB(30,30,45));rect(d,X+38,Y+42,28,22,RGB(210,170,60));rect(d,X+49,Y+49,6,8,RGB(60,45,20));}
   wsprintfW(b,L"%d",i+1);txt(d,fM,X+6,Y+2,b,RGB(255,255,255));
