@@ -12,7 +12,9 @@ static wchar_t*ph_cat(wchar_t*d,const wchar_t*s){ph_cpy(d+ph_len(d),s);return d;
 static int ph_printf(wchar_t*o,const wchar_t*f,...){va_list a;va_start(a,f);wchar_t*p=o;for(;*f;f++){if(*f!='%'){*p++=*f;continue;}f++;if(*f=='s'){const wchar_t*s=va_arg(a,const wchar_t*);while(*s)*p++=*s++;}else if(*f=='d'){char b[16];snprintf(b,16,"%d",va_arg(a,int));for(char*c=b;*c;)*p++=*c++;}else *p++=*f;}*p=0;va_end(a);return (int)(p-o);}
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
-EM_JS(void,js_saved,(const char*p),{PH.store(UTF8ToString(p));});
+EM_JS(void,js_saved,(const char*p),{
+  PH.store(UTF8ToString(arguments[0]));
+});
 #else
 static void js_saved(const char*p){(void)p;}
 #define EMSCRIPTEN_KEEPALIVE
