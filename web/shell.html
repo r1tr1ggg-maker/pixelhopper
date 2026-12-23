@@ -32,7 +32,12 @@ function start(c,off){const s=AC.createBufferSource();s.buffer=c.buf;s.loop=c.lo
 function stop(c){if(c.s){c.s.stop();c.s=null}}
 window.PH={
  measure(s,h,w){tc.font=font(h,w);return Math.ceil(tc.measureText(s).width)},
- glyphs(s,h,wt,w,rows,out){tc.canvas.width=w;tc.canvas.height=rows;tc.font=font(h,wt);tc.fillStyle='#fff';tc.fillText(s,0,h*.8);const d=tc.getImageData(0,0,w,rows).data;for(let i=0;i<w*rows;i++)Module.HEAPU8[out+i]=d[i*4+3]},
+ glyphs(s,h,wt,w,rows,out){
+  tc.canvas.width=w;tc.canvas.height=rows;
+  tc.font=font(h,wt);tc.fillStyle='#fff';tc.fillText(s,0,h*.8);
+  const d=tc.getImageData(0,0,w,rows).data;
+  for(let i=0;i<w*rows;i++)Module.HEAPU8[out+i]=d[i*4+3];
+}
  present(p,w,h){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const im=cx.createImageData(w,h),d=im.data,m=Module.HEAPU32,o=p>>2;for(let i=0;i<w*h;i++){const v=m[o+i];d[i*4]=v>>16&255;d[i*4+1]=v>>8&255;d[i*4+2]=v&255;d[i*4+3]=255}cx.putImageData(im,0,0);$('err').textContent='';ui()},
  write(i,data,loop){const c=chan(i);stop(c);c.buf=AC.createBuffer(1,data.length||1,22050);const f=c.buf.getChannelData(0);for(let k=0;k<data.length;k++)f[k]=data[k]/32768;c.loop=!!loop;c.pos=0;start(c,0)},
  ctl(i,op,v){const c=chan(i);if(op===3)c.g.gain.value=v;else if(op===0&&c.s){c.pos=(AC.currentTime-c.t)%c.buf.duration;stop(c)}else if(op===1&&!c.s&&c.buf&&c.loop)start(c,c.pos||0);else if(op===2){stop(c);c.buf=null}},
