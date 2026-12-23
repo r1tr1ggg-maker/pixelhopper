@@ -1,9 +1,11 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><title>Pixel Hopper</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Pixel Hopper</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#141637;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:bold 20px sans-serif;color:#fff}
-canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+canvas{position:fixed;left:env(safe-area-inset-left);top:env(safe-area-inset-top);width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));height:calc(100% - env(safe-area-inset-top));image-rendering:pixelated}
+#fs,#tip{position:fixed;display:none;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));z-index:4;border:1px solid #fff8;border-radius:10px;background:#000a;color:#fff;font:bold 14px sans-serif;padding:10px 12px}
+#tip{max-width:28vw}
 .b{position:fixed;display:none;width:76px;height:76px;border-radius:50%;background:#0006;border:2px solid #fff8;align-items:center;justify-content:center;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2}
 #l{left:calc(16px + env(safe-area-inset-left))}#r{left:calc(110px + env(safe-area-inset-left))}#j{right:calc(20px + env(safe-area-inset-right));width:92px;height:92px}
 #m{bottom:auto;top:34px;right:calc(10px + env(safe-area-inset-right));width:44px;height:44px}
@@ -15,6 +17,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
 <canvas id="canvas"></canvas>
 <div class="b" id="l" data-k="37">◀</div><div class="b" id="r" data-k="39">▶</div><div class="b" id="j" data-k="32">▲</div><div class="b" id="m" data-k="27">☰</div>
 <button id="n">⌨ Ник</button><input id="i" autocomplete="off" autocorrect="off" autocapitalize="off" maxlength="40">
+<button id="fs">⛶ Весь экран</button><div id="tip">Для игры на весь экран: «Поделиться» → «На экран „Домой“».<br><u>Закрыть</u></div>
 <div id="rot">Поверните телефон<br>горизонтально ↻</div>
 <pre id="err" style="position:fixed;left:0;top:0;right:0;margin:0;padding:8px;z-index:20;color:#fff;font:14px monospace;white-space:pre-wrap;pointer-events:none">Загрузка…</pre>
 <script>
@@ -47,18 +50,29 @@ for(const t of ['touchstart','touchmove','touchend','touchcancel'])for(const b o
 function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(AC.state!=='running')AC.resume()}
 for(const t of ['touchend','pointerup','keydown'])addEventListener(t,unlock,true);
 let taps=0,last=0;
-cv.addEventListener('pointerdown',e=>{e.preventDefault();if(Module.ready&&Module._ph_get(0)===3){const s=innerHeight/480,y=e.clientY/s,x=Math.abs(e.clientX-innerWidth/2)/s;
+cv.addEventListener('pointerdown',e=>{e.preventDefault();const R=cv.getBoundingClientRect(),px=e.clientX-R.left,py=e.clientY-R.top;if(Module.ready&&Module._ph_get(0)===3){const s=R.height/480,y=py/s,x=Math.abs(px-R.width/2)/s;
  if(y<170&&x<260){taps=Date.now()-last<1500?taps+1:1;last=Date.now();if(taps===5){taps=0;setTimeout(()=>{if(prompt('Код разработчика')==='1356'){[49,51,53,54].forEach(k=>key(k,1));setTimeout(()=>[49,51,53,54].forEach(k=>key(k,0)),120)}},50)}}}
- post(512,0,e.clientX,e.clientY);post(513,0,e.clientX,e.clientY)});
-for(const t of ['pointerup','pointercancel'])cv.addEventListener(t,e=>post(514,0,e.clientX,e.clientY));
-cv.addEventListener('pointermove',e=>post(512,0,e.clientX,e.clientY));
+ post(512,0,px,py);post(513,0,px,py)});
+const at=(m,e)=>{const R=cv.getBoundingClientRect();post(m,0,e.clientX-R.left,e.clientY-R.top)};
+for(const t of ['pointerup','pointercancel'])cv.addEventListener(t,e=>at(514,e));
+cv.addEventListener('pointermove',e=>at(512,e));
 const inp=$('i');let prev='';
 $('n').onclick=()=>{Module._ph_nick();inp.value=prev=' '.repeat(16);inp.focus()};
 inp.oninput=()=>{const v=inp.value;let i=0;while(i<v.length&&v[i]===prev[i])i++;for(let k=i;k<prev.length;k++)post(258,8,0,0);for(const c of v.slice(i))post(258,c.charCodeAt(0),0,0);prev=v};
 inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){tap(13);inp.blur()}};
 inp.onblur=()=>{if(Module.ready&&Module._ph_get(1))tap(13)};
 for(const t of ['keydown','keyup'])addEventListener(t,e=>{if(e.target!==inp){key(e.keyCode,t==='keydown');if(t==='keydown'&&e.key.length===1)post(258,e.key.charCodeAt(0),0,0)}});
-function ui(){const s=Module._ph_get(0);for(const b of document.querySelectorAll('.b'))b.style.display=s===1?'flex':'none';$('n').style.display=s===4?'block':'none'}
+function ui(){const s=Module._ph_get(0);for(const b of document.querySelectorAll('.b'))b.style.display=s===1?'flex':'none';$('n').style.display=s===4?'block':'none';
+ $('fs').style.display=s===3&&canFs&&!alone&&!document.fullscreenElement&&!document.webkitFullscreenElement?'block':'none';
+ $('tip').style.display=s===3&&!canFs&&ios&&!alone&&!tipOff?'block':'none'}
+const de=document.documentElement,req=de.requestFullscreen||de.webkitRequestFullscreen,canFs=!!req;
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),alone=navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+let tipOff=false;
+$('tip').onclick=()=>{tipOff=true;$('tip').style.display='none'};
+$('fs').onclick=async()=>{try{await req.call(de);await screen.orientation.lock('landscape')}catch(e){}};
+const fit=()=>setTimeout(()=>Module.ready&&Module._ph_resize(),300);
+for(const t of ['orientationchange','fullscreenchange','webkitfullscreenchange'])addEventListener(t,fit,true);
+if(window.visualViewport)visualViewport.addEventListener('resize',fit)
 addEventListener('resize',()=>setTimeout(()=>Module.ready&&Module._ph_resize(),200));
 })();
 </script>
