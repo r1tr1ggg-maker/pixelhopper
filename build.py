@@ -2,6 +2,7 @@ import os,re,subprocess,sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs('build',exist_ok=True); os.makedirs('site',exist_ok=True)
 src=open('game.c',encoding='utf-8').read()
+# в копии убираем только Windows-способ вшивания музыки
 src,a=re.subn(r'(?m)^__asm__\(.*\n','',src); src,b=re.subn(r'(?m)^extern const unsigned char trk1_s.*\n','',src)
 assert a==1 and b==1,'не найдены строки с музыкой в game.c'
 open('build/game_web.c','w',encoding='utf-8').write(src)
