@@ -8,13 +8,25 @@
 #include <emscripten.h>
 EM_JS(int,js_w,(void),{return innerWidth|0;});
 EM_JS(int,js_h,(void),{return innerHeight|0;});
-EM_JS(int,js_measure,(const unsigned short*s,int n,int h,int wt),{return PH.measure(String.fromCharCode(...HEAPU16.subarray(s>>1,(s>>1)+n)),h,wt);});
-EM_JS(void,js_glyphs,(const unsigned short*s,int n,int h,int wt,int w,int rows,unsigned char*out),{PH.glyphs(String.fromCharCode(...HEAPU16.subarray(s>>1,(s>>1)+n)),h,wt,w,rows,out);});
-EM_JS(void,js_snd,(int ch,const short*p,int n,int loop),{
-  PH.write(ch, HEAP16.slice(arguments[1] >> 1, (arguments[1] >> 1) + arguments[2]), arguments[3]);
+EM_JS(int,js_measure,(const unsigned short*s,int n,int h,int wt),{
+  var p=arguments[0]>>1, len=arguments[1], hh=arguments[2], w=arguments[3];
+  return PH.measure(String.fromCharCode.apply(null,HEAPU16.subarray(p,p+len)),hh,w);
 });
-EM_JS(void,js_ctl,(int ch,int op,double v),{PH.ctl(ch,op,v);});
-EM_ASYNC_JS(void,js_present,(const uint32_t*p,int w,int h),{PH.present(p,w,h);await new Promise(r=>requestAnimationFrame(r));});
+EM_JS(void,js_glyphs,(const unsigned short*s,int n,int h,int wt,int w,int rows,unsigned char*out),{
+  var p=arguments[0]>>1, len=arguments[1], hh=arguments[2], w=arguments[3], ww=arguments[4], rr=arguments[5], o=arguments[6];
+  PH.glyphs(String.fromCharCode.apply(null,HEAPU16.subarray(p,p+len)),hh,w,ww,rr,o);
+});
+EM_JS(void,js_snd,(int ch,const short*p,int n,int loop),{
+  var c=arguments[0], ptr=arguments[1]>>1, len=arguments[2], lp=arguments[3];
+  PH.write(c,HEAP16.slice(ptr,ptr+len),lp);
+});
+EM_JS(void,js_ctl,(int ch,int op,double v),{
+  PH.ctl(arguments[0],arguments[1],arguments[2]);
+});
+EM_ASYNC_JS(void,js_present,(const uint32_t*p,int w,int h),{
+  PH.present(arguments[0],arguments[1],arguments[2]);
+  await new Promise(r=>requestAnimationFrame(r));
+});
 #define now_ms emscripten_get_now
 #else
 #include <time.h>
