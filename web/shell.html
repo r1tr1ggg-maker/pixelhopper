@@ -32,12 +32,7 @@ function start(c,off){const s=AC.createBufferSource();s.buffer=c.buf;s.loop=c.lo
 function stop(c){if(c.s){c.s.stop();c.s=null}}
 window.PH={
  measure(s,h,w){tc.font=font(h,w);return Math.ceil(tc.measureText(s).width)},
- glyphs(s,h,wt,w,rows,out){
-  tc.canvas.width=w;tc.canvas.height=rows;
-  tc.font=font(h,wt);tc.fillStyle='#fff';tc.fillText(s,0,h*.8);
-  const d=tc.getImageData(0,0,w,rows).data;
-  for(let i=0;i<w*rows;i++)Module.HEAPU8[out+i]=d[i*4+3];
-}
+ glyphs(s,h,wt,w,rows,out){tc.canvas.width=w;tc.canvas.height=rows;tc.font=font(h,wt);tc.fillStyle='#fff';tc.fillText(s,0,h);const d=tc.getImageData(0,0,w,rows).data;for(let i=0;i<w*rows;i++)Module.HEAPU8[out+i]=d[i*4+3]},
  present(p,w,h){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const im=cx.createImageData(w,h),d=im.data,m=Module.HEAPU32,o=p>>2;for(let i=0;i<w*h;i++){const v=m[o+i];d[i*4]=v>>16&255;d[i*4+1]=v>>8&255;d[i*4+2]=v&255;d[i*4+3]=255}cx.putImageData(im,0,0);$('err').textContent='';ui()},
  write(i,data,loop){const c=chan(i);stop(c);c.buf=AC.createBuffer(1,data.length||1,22050);const f=c.buf.getChannelData(0);for(let k=0;k<data.length;k++)f[k]=data[k]/32768;c.loop=!!loop;c.pos=0;start(c,0)},
  ctl(i,op,v){const c=chan(i);if(op===3)c.g.gain.value=v;else if(op===0&&c.s){c.pos=(AC.currentTime-c.t)%c.buf.duration;stop(c)}else if(op===1&&!c.s&&c.buf&&c.loop)start(c,c.pos||0);else if(op===2){stop(c);c.buf=null}},
@@ -51,14 +46,12 @@ function touches(e){e.preventDefault();const now=new Set();for(const t of e.touc
 for(const t of ['touchstart','touchmove','touchend','touchcancel'])for(const b of document.querySelectorAll('.b'))b.addEventListener(t,touches,{passive:false});
 function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(AC.state!=='running')AC.resume()}
 for(const t of ['touchend','pointerup','keydown'])addEventListener(t,unlock,true);
-/* 5 нажатий на название, затем код */
 let taps=0,last=0;
 cv.addEventListener('pointerdown',e=>{e.preventDefault();if(Module.ready&&Module._ph_get(0)===3){const s=innerHeight/480,y=e.clientY/s,x=Math.abs(e.clientX-innerWidth/2)/s;
  if(y<170&&x<260){taps=Date.now()-last<1500?taps+1:1;last=Date.now();if(taps===5){taps=0;setTimeout(()=>{if(prompt('Код разработчика')==='1356'){[49,51,53,54].forEach(k=>key(k,1));setTimeout(()=>[49,51,53,54].forEach(k=>key(k,0)),120)}},50)}}}
  post(512,0,e.clientX,e.clientY);post(513,0,e.clientX,e.clientY)});
 for(const t of ['pointerup','pointercancel'])cv.addEventListener(t,e=>post(514,0,e.clientX,e.clientY));
 cv.addEventListener('pointermove',e=>post(512,0,e.clientX,e.clientY));
-/* ник: клавиатуру iOS открывает только прямое касание */
 const inp=$('i');let prev='';
 $('n').onclick=()=>{Module._ph_nick();inp.value=prev=' '.repeat(16);inp.focus()};
 inp.oninput=()=>{const v=inp.value;let i=0;while(i<v.length&&v[i]===prev[i])i++;for(let k=i;k<prev.length;k++)post(258,8,0,0);for(const c of v.slice(i))post(258,c.charCodeAt(0),0,0);prev=v};
