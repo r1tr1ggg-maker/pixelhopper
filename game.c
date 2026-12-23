@@ -15,6 +15,16 @@ static void openTg(void){ShellExecuteA(NULL,"open",TG_URL,NULL,NULL,SW_SHOWNORMA
 #else
 static void openTg(void){}
 #endif
+/* настройка экранных кнопок есть только в версии для браузера */
+#ifdef __EMSCRIPTEN__
+EM_JS(void,openPad,(void),{PH.editPad();});
+#define SF_BACK 7
+#define RSTX (MOX+70)
+#else
+static void openPad(void){}
+#define SF_BACK 6
+#define RSTX (MOX+190)
+#endif
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "stb_vorbis.c"
@@ -527,18 +537,19 @@ static void updset(void){
  if(editNick){if(pr[VK_ESCAPE]||pr[VK_RETURN]){editNick=0;save();return;}
   if(mclick&&!inr(MOX+190,MOY+246,260,36)){editNick=0;save();}else{mclick=0;mmove=0;return;}}
  if(pr[VK_ESCAPE]){state=ST_TITLE;return;}
- if(pr[VK_DOWN]&&setfocus<6)setfocus++;if(pr[VK_UP]&&setfocus>0)setfocus--;
+ if(pr[VK_DOWN]&&setfocus<SF_BACK)setfocus++;if(pr[VK_UP]&&setfocus>0)setfocus--;
  int dl=(pr[VK_RIGHT]?1:0)-(pr[VK_LEFT]?1:0);
  if(dl){if(setfocus==0)setscr((scr+dl+nm)%nm);else if(setfocus==1){hzi=(hzi+dl+6)%6;save();}
   else if(setfocus==2){int v=vol+dl;if(v<0)v=0;if(v>10)v=10;if(v!=vol){vol=v;setvol();save();}}
   else if(setfocus==4){int v=zi+dl;if(v<0)v=0;if(v>5)v=5;if(v!=zi){zi=v;save();}}}
- if(pr[VK_RETURN]||pr[VK_SPACE]){if(setfocus==3)editNick=1;else if(setfocus==5){modal=2;modalSel=1;}else if(setfocus==6){state=ST_TITLE;return;}}
+ if(pr[VK_RETURN]||pr[VK_SPACE]){if(setfocus==3)editNick=1;else if(setfocus==5){modal=2;modalSel=1;}else if(setfocus==SF_BACK){state=ST_TITLE;return;}else if(setfocus==6){openPad();return;}}
  if(mclick){
   for(int i=0;i<nm;i++)if(inr(sbx(i),MOY+74,bw(i),34)){setfocus=0;setscr(i);mclick=0;return;}
   for(int i=0;i<6;i++)if(inr(MOX+170+i*70,MOY+134,64,34)){setfocus=1;hzi=i;save();mclick=0;return;}
   if(inr(MOX+190,MOY+246,260,36)){setfocus=3;editNick=1;mclick=0;return;}
   for(int i=0;i<6;i++)if(inr(MOX+170+i*70,MOY+298,64,34)){setfocus=4;zi=i;save();mclick=0;return;}
-  if(inr(MOX+190,MOY+352,220,38)){setfocus=5;modal=2;modalSel=1;mclick=0;return;}
+  if(SF_BACK==7&&inr(MOX+310,MOY+352,220,38)){setfocus=6;mclick=0;openPad();return;}
+  if(inr(RSTX,MOY+352,220,38)){setfocus=5;modal=2;modalSel=1;mclick=0;return;}
   if(inr(VW/2-90,MOY+412,180,40)){state=ST_TITLE;mclick=0;return;}
   mclick=0;}
  if(mdown&&inr(MOX+170,MOY+194,290,34)){int v=(mx-(MOX+190)+12)/24;if(v<0)v=0;if(v>10)v=10;setfocus=2;if(v!=vol){vol=v;setvol();}}
@@ -822,8 +833,9 @@ static void drawset(HDC d){drawbg(d);wchar_t b[64];
  rect(d,MOX+190,MOY+246,260,36,editNick?RGB(255,215,0):RGB(95,110,150));rect(d,MOX+192,MOY+248,256,32,RGB(24,28,64));
  if(nick[0]||editNick){wchar_t tb[24];wcscpy(tb,nick);if(editNick&&(tick/30)%2)wcscat(tb,L"|");txt(d,fS,MOX+200,MOY+255,tb,RGB(255,255,255));}else txt(d,fS,MOX+200,MOY+255,L"(без ника)",RGB(120,130,170));
  for(int i=0;i<6;i++){wsprintfW(b,L"%d%%",ZM[i]);btn(d,MOX+170+i*70,MOY+298,64,34,b,i==zi,1);}
- {int rc=(setfocus==5);btn(d,MOX+190,MOY+352,220,38,L"Сбросить прогресс",rc,0);}
- btn(d,VW/2-90,MOY+412,180,40,L"Назад",setfocus==6,1);
+ {int rc=(setfocus==5);btn(d,RSTX,MOY+352,220,38,L"Сбросить прогресс",rc,0);}
+ if(SF_BACK==7)btn(d,MOX+310,MOY+352,220,38,L"Кнопки",setfocus==6,1);
+ btn(d,VW/2-90,MOY+412,180,40,L"Назад",setfocus==SF_BACK,1);
  ctext(d,fX,VW/2,MOY+462,L"Ник: до 16 символов, кириллица и латиница · ↑↓ строки · ←→ значение",RGB(170,180,215));}
 static void drawmus(HDC d){drawbg(d);wchar_t b_[96];static const wchar_t*nm_[4]={L"pixelhopper",L"Oy u luzi chervona kalyna pochylylasya",L"8 Bit Tribute to Melanie Martinez",L"Егор Летов, «Моя оборона»"};
  ctext(d,fB,VW/2,MOY+8,L"Музыка меню",RGB(255,215,0));
