@@ -159,7 +159,7 @@ static const wchar_t*TR[][2]={
  {L"Купить 75",L"Купити 75"},
  {L"←→ вкладки · ↑↓ выбор · Enter — купить/выбрать · Esc — назад",L"←→ вкладки · ↑↓ вибір · Enter — купити/вибрати · Esc — назад"},
  {L"Настройки",L"Налаштування"},
- {L"версия 11.5",L"версія 11.3"},
+ {L"версия 11.6",L"версія 11.3"},
  {L"Экран",L"Екран"},
  {L"Частота",L"Частота"},
  {L"Громкость музыки",L"Гучність музики"},
@@ -514,7 +514,7 @@ static void gen(int lv){
  for(int i=0;i<3;i++)L[12][270+i*2]='o';
  for(int c=14;c<262;c+=7+rnd(5)-d/3)if(flatc(c-3,c+3))addEn(c,(rnd(100)<d*4)?2:0,lv);
  for(int k=0;k<d/3;k++)addEn(272+k*7,0,lv);
- if(lv==2||lv==6||lv==7)for(int i=0;i<ne;i++)if(en[i].type==2&&en[i].x0>=230*TS){en[i]=en[--ne];i--;}
+ if(lv==2||lv==6||lv==7||lv==8)for(int i=0;i<ne;i++)if(en[i].type==2&&en[i].x0>=230*TS){en[i]=en[--ne];i--;}
  /* хард: ещё +19% мобов на свободных ровных местах, не у босса и не у контрольных точек */
  if(diff==2){int want=(ne*19+50)/100,added=0;encap=96;
   for(int q=0;q<2000&&added<want&&ne<encap;q++){int c=16+rnd(212),bad=!flatc(c-2,c+2);
@@ -532,10 +532,10 @@ static void reset(void){gen(cur);memset(pt,0,sizeof pt);memset(pj,0,sizeof pj);m
  php=1+up[0];pinv=0;dj=1;gain=0;mobc=0;lives=5;chkr=-1;standing=-1;cpT=0;
  px=64;py=13*TS-28;vx=vy=0;face=1;score=0;dead=0;won=0;winT=0;banner=0;
  B*b=&bs;memset(b,0,sizeof*b);b->type=bossid(cur);b->kind=BK[b->type];b->hp=b->mhp=diffhp(bosshp(cur));b->x=(float)(BR*TS-48-60);b->y=(float)(b->kind==3?356:372);b->vx=-1;b->alive=1;
- b->spd=fminf(BS[b->type]*1.3f+0.05f*cur,3.2f);b->ft=diffiv(cur==7?180:120);hcharge=up[7];planUsed=0;haveSafe=0;memset(fxs,0,sizeof fxs);memset(pf,0,sizeof pf);snapshot();}
+ b->spd=fminf(BS[b->type]*1.3f+0.05f*cur,3.2f);b->ft=cur==8?210:diffiv(cur==7?180:120);hcharge=up[7];planUsed=0;haveSafe=0;memset(fxs,0,sizeof fxs);memset(pf,0,sizeof pf);snapshot();}
 static void respawn(void){php=1+up[0];pinv=90;dj=1;vx=vy=0;standing=-1;memset(pj,0,sizeof pj);memset(fg,0,sizeof fg);
  px=(chkr>=0)?(float)(chkc[chkr]*TS+4):64.f;py=13*TS-28;dead=0;
- B*b=&bs;if(b->alive&&b->awake){b->awake=0;b->hp=b->mhp;b->x=(float)(BR*TS-48-60);b->vx=-1;b->inv=0;b->t=0;b->ft=diffiv(cur==7?180:120);}haveSafe=0;snapshot();}
+ B*b=&bs;if(b->alive&&b->awake){b->awake=0;b->hp=b->mhp;b->x=(float)(BR*TS-48-60);b->vx=-1;b->inv=0;b->t=0;b->ft=cur==8?210:diffiv(cur==7?180:120);}haveSafe=0;snapshot();}
 static void pickvar(int n){LARGE_INTEGER t;QueryPerformanceCounter(&t);int r=(int)((unsigned)(t.QuadPart/997+rand()+tick)&0x7fffffff);
  /* не повторяем вариант, который был в прошлый раз */
  lvar=lvprev[n%10]?(lvprev[n%10]-1+1+r%(LVARS-1))%LVARS:r%LVARS;lvprev[n%10]=lvar+1;}
@@ -569,7 +569,7 @@ static void bossupd(void){B*b=&bs;if(!b->alive)return;
  if(b->x<lo){b->x=lo;dir=1;}if(b->x>hi){b->x=hi;dir=-1;}b->vx=dir;
  if(b->kind==1){if(b->y>=372&&b->t%70==0)b->vy=-9.5f;b->vy+=0.5f;b->y+=b->vy;if(b->y>=372){b->y=372;b->vy=0;}}
  else if(b->kind==3)b->y=356+sinf(b->t*.07f)*16;else b->y=372;
- if(--b->ft<=0){int iv=150-9*cur-(b->mhp-b->hp)*3;if(iv<48)iv=48;if(cur==2)iv=iv*3/2;if(cur==7)iv=180;b->ft=diffiv(iv);int n=1+(cur>=4)+(cur>=8);
+ if(--b->ft<=0){int iv=150-9*cur-(b->mhp-b->hp)*3;if(iv<48)iv=48;if(cur==2)iv=iv*3/2;if(cur==7)iv=180;b->ft=cur==8?210:diffiv(iv); /* Король призраков: раз в 3,5 с */int n=1+(cur>=4)+(cur>=8);
   for(int k=0;k<n;k++)for(int q=0;q<24;q++)if(pj[q].life<=0){Pj*p=&pj[q];p->x=b->x+24;p->y=b->y+20;float sd=px>b->x?1.f:-1.f;
    p->vx=sd*(2.6f+0.15f*cur)*(1.f-0.18f*k);p->arc=(b->kind!=3);p->vy=p->arc?-5.5f-k*1.5f:(k-(n-1)*.5f)*0.9f;p->life=300;p->ox=p->x;p->oy=p->y;break;}
   play(S_STOMP);}
@@ -1006,7 +1006,7 @@ static void drawshop(HDC d){drawbg(d);wchar_t b[96];
  btn(d,VW/2-90,MOY+426,180,38,L"Назад",0,0);
  ctext(d,fX,VW/2,MOY+466,L"←→ вкладки · ↑↓ выбор · Enter — купить/выбрать · Esc — назад",RGB(170,180,215));}
 static void drawset(HDC d){drawbg(d);wchar_t b[64];
- ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));btn(d,VW-144,10,130,36,L"",setfocus==-1,1);ctext(d,fS,VW-79,18+pressDy,lang?L"Мова: UA":L"Язык: RU",RGB(255,255,255));txt(d,fX,10,10,L"версия 11.5",RGB(255,255,255));
+ ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));btn(d,VW-144,10,130,36,L"",setfocus==-1,1);ctext(d,fS,VW-79,18+pressDy,lang?L"Мова: UA":L"Язык: RU",RGB(255,255,255));txt(d,fX,10,10,L"версия 11.6",RGB(255,255,255));
  static const wchar_t*lab[5]={L"Экран",L"Частота",L"Громкость музыки",L"Никнейм",L"Приближение"};static const int ly[5]={82,142,202,254,306};
  for(int i=0;i<5;i++){if(setfocus==i)txt(d,fM,MOX+8,MOY+ly[i]-8,L"›",RGB(255,215,0));txt(d,fS,MOX+30,MOY+ly[i],lab[i],RGB(255,255,255));}
  for(int i=0;i<nm;i++){wchar_t tmp[32];if(modes[i]==0)wsprintfW(tmp,tr(L"Весь экран"));else if(modes[i]==1920)wsprintfW(tmp,L"1920×1080");else wsprintfW(tmp,L"%d×%d",BW*modes[i]/100,BH*modes[i]/100);btn(d,sbx(i),MOY+74,bw(i),34,tmp,i==scr,1);}
