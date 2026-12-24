@@ -69,6 +69,9 @@ static int bossid(int L){return L==0?2:L==2?0:L;}
 /* переводы: русский = українська */
 static int lang; /* 0 русский, 1 українська */
 static const wchar_t*TR[][2]={
+ {L"Мирная",L"Мирна"},
+ {L"Средняя",L"Середня"},
+ {L"Хард",L"Хард"},
  {L"Зелёный луг",L"Зелений луг"},
  {L"Жаркая пустыня",L"Спекотна пустеля"},
  {L"Ледяные горы",L"Крижані гори"},
@@ -205,7 +208,12 @@ static float A=1.f,ppx,ppy,lsx,lsy;
 static HDC mdc;static HBITMAP bbm;
 static char L[LH][LW+1];
 static float px,py,vx,vy;static int onground,face=1,score,total,dead,won,tick,mute,state,cur,sel,unl=1,best[10],vol=7,winT,banner,volT;
-typedef struct{float x,y,vx,x0,y0,ox,oy;int alive,type,t,fall;float fvy;}E;static E en[64];static int ne;
+typedef struct{float x,y,vx,x0,y0,ox,oy;int alive,type,t,fall;float fvy;}E;static E en[96];static int ne,encap=60;
+/* сложность: 0 мирная, 1 средняя, 2 хард */
+static int diff=1;
+/* у каждой сложности свои открытые уровни и рекорды; здесь лежат неактивные.
+   Монеты, улучшения и скины общие. В основных полях файла всегда прогресс средней. */
+static int dunl[3]={1,1,1},dbest[3][10];
 typedef struct{float x,y,w,x0,x1,dx,sp,ox;}MP;static MP mp[24];static int nmp,standing=-1;
 typedef struct{float x,y,vx,vy,ox,oy;int life,arc;}Pj;static Pj pj[24];
 typedef struct{float x,y,ox,oy;int t;}FG;static FG fg[96];
@@ -409,9 +417,10 @@ static int goodsave(const char*p){FILE*f=fopen(p,"rb");if(!f)return 0;char b[88]
 static void save(void){char p[260],q[270];spath(p);strcpy(q,p);strcat(q,".bak");if(goodsave(p))CopyFileA(p,q,FALSE);FILE*f=fopen(p,"wb");if(!f)return;
  int mg=MAGIC,sm=modes[scr],c=devOn?sv_coins:coins,u=devOn?sv_unl:unl,own=devOn?sv_own:skinown,ssel=devOn?sv_sel:skinsel;
  int*bb=devOn?sv_best:best,*uu=devOn?sv_up:up;
+ int au=u,*ab=bb;if(diff!=1){u=dunl[1];bb=dbest[1];}
  fwrite(&mg,4,1,f);fwrite(&u,4,1,f);fwrite(bb,4,10,f);fwrite(&vol,4,1,f);fwrite(&sm,4,1,f);fwrite(&c,4,1,f);fwrite(uu,4,10,f);
- fwrite(&own,4,1,f);fwrite(&ssel,4,1,f);fwrite(&mtrack,4,1,f);fwrite(&hzi,4,1,f);fwrite(nick,2,17,f);fwrite(&zi,4,1,f);fwrite(&lang,4,1,f);fwrite(tail,1,tailn,f);fclose(f);}
-static int readsave(const char*p){FILE*f=fopen(p,"rb");if(!f)return 0;int first=0,done=0;
+ fwrite(&own,4,1,f);fwrite(&ssel,4,1,f);fwrite(&mtrack,4,1,f);fwrite(&hzi,4,1,f);fwrite(nick,2,17,f);fwrite(&zi,4,1,f);fwrite(&lang,4,1,f);fwrite(&diff,4,1,f);for(int k=0;k<3;k+=2){int ku=diff==k?au:dunl[k];fwrite(&ku,4,1,f);fwrite(diff==k?ab:dbest[k],4,10,f);}fwrite(tail,1,tailn,f);fclose(f);}
+static int readsave(const char*p){FILE*f=fopen(p,"rb");if(!f)return 0;for(int k=0;k<3;k++){dunl[k]=1;memset(dbest[k],0,sizeof dbest[k]);}int first=0,done=0;
  if(fread(&first,4,1,f)==1){
   if(first==MAGIC||first==0x50483336){int ver=(first==MAGIC),u=1,b[10]={0},v=7,sm=150,c=0,uu[10]={0},nu=ver?10:7;
    int ok=fread(&u,4,1,f)==1&&fread(b,4,10,f)==10&&fread(&v,4,1,f)==1&&fread(&sm,4,1,f)==1&&fread(&c,4,1,f)==1&&(int)fread(uu,4,nu,f)==nu;
@@ -421,7 +430,7 @@ static int readsave(const char*p){FILE*f=fopen(p,"rb");if(!f)return 0;int first=
      if(fread(&own,4,1,f)==1&&fread(&ssel,4,1,f)==1&&fread(&mt,4,1,f)==1&&fread(&hz,4,1,f)==1&&fread(nk,2,17,f)==17){
       if(own>=0)skinown=own&~1;if(ssel>=0&&ssel<SKINS&&(ssel==0||(skinown&(1<<ssel))))skinsel=ssel;
       if(mt>=0&&mt<=3)mtrack=mt;if(hz>=0&&hz<6)hzi=hz;nk[16]=0;wcscpy(nick,nk);
-      {int z=1;if(fread(&z,4,1,f)==1){if(z>=0&&z<6)zi=z;int lg=0;if(fread(&lg,4,1,f)==1){lang=lg==1;tailn=(int)fread(tail,1,sizeof tail,f);}}}}}}}
+      {int z=1;if(fread(&z,4,1,f)==1){if(z>=0&&z<6)zi=z;int lg=0;if(fread(&lg,4,1,f)==1){lang=lg==1;int df=1;if(fread(&df,4,1,f)==1){if(df>=0&&df<=2)diff=df;for(int k=0;k<3;k+=2){int ku=1,kb[10];if(fread(&ku,4,1,f)!=1||fread(kb,4,10,f)!=10)break;dunl[k]=ku<1?1:ku>10?10:ku;memcpy(dbest[k],kb,sizeof kb);}tailn=(int)fread(tail,1,sizeof tail,f);}}}}}}}}
   else if(first==0x50483335||(first>=1&&first<=10)){int u=first,b[35]={0},v=7,sm=150;
    if(first==0x50483335){fread(&u,4,1,f);fread(b,4,35,f);}else fread(b,4,10,f);
    if(fread(&v,4,1,f)==1&&fread(&sm,4,1,f)==1){if(v>=0&&v<=10)vol=v;savedmode=sm;}
@@ -430,8 +439,10 @@ static int readsave(const char*p){FILE*f=fopen(p,"rb");if(!f)return 0;int first=
  if(migrated){char q[270];strcpy(q,p);strcat(q,".bak");CopyFileA(p,q,FALSE);}
  return done||migrated;}
 /* если основной файл повреждён или неизвестен, откладываем его копию и берём резервную */
-static void loadsave(void){char p[260],q[270];spath(p);if(readsave(p))return;
- strcpy(q,p);strcat(q,".bad");CopyFileA(p,q,FALSE);strcpy(q,p);strcat(q,".bak");readsave(q);}
+/* после чтения: если выбрана не средняя, делаем активным её прогресс */
+static void usediff(void){if(diff==1)return;dunl[1]=unl;memcpy(dbest[1],best,sizeof best);unl=dunl[diff];memcpy(best,dbest[diff],sizeof best);}
+static void loadsave(void){char p[260],q[270];spath(p);if(readsave(p)){usediff();return;}
+ strcpy(q,p);strcat(q,".bad");CopyFileA(p,q,FALSE);strcpy(q,p);strcat(q,".bak");if(readsave(q))usediff();}
 /* все монеты с мобов остаются, если выйти из непройденного уровня */
 static int mobc;
 static int keepmobs(void){int k=(state==ST_PLAY&&!won)?mobc:0;mobc=0;if(k>0){coins+=k;save();}return k;}
@@ -449,7 +460,7 @@ typedef struct{int type,t,life,val,fl,fr,et;float x,y;}Fx;static Fx fxs[48];
 typedef struct{float x,y,vx,vy;int life,max,kind;float r;COLORREF c;}Pf;static Pf pf[160];
 static void snapshot(void){ppx=px;ppy=py;for(int i=0;i<ne;i++){en[i].ox=en[i].x;en[i].oy=en[i].y;}for(int i=0;i<nmp;i++)mp[i].ox=mp[i].x;bs.ox=bs.x;bs.oy=bs.y;
  for(int q=0;q<24;q++){pj[q].ox=pj[q].x;pj[q].oy=pj[q].y;}for(int q=0;q<96;q++){fg[q].ox=fg[q].x;fg[q].oy=fg[q].y;}}
-static void addEn(int c,int type,int lv){if(ne>=60)return;E*e=&en[ne++];memset(e,0,sizeof*e);e->x=(float)(c*TS);e->x0=e->x;e->y=(float)(13*TS-20);e->y0=326;e->alive=1;e->type=type;e->t=rand()%100;
+static void addEn(int c,int type,int lv){if(ne>=encap)return;E*e=&en[ne++];memset(e,0,sizeof*e);e->x=(float)(c*TS);e->x0=e->x;e->y=(float)(13*TS-20);e->y0=326;e->alive=1;e->type=type;e->t=rand()%100;
  e->vx=(type==1)?((rand()%2)?1.f:-1.f)*(1.2f+0.04f*lv):-(1.5f+0.06f*lv);}
 static int flatc(int c0,int c1){for(int c=c0;c<=c1;c++){if(c<0||c>=LW||L[13][c]!='#'||L[12][c]=='#'||L[12][c]=='S'||L[11][c]=='#'||L[11][c]=='B')return 0;}return 1;}
 static void rmmp(int i){MP*m=&mp[i];int c0=(int)(m->x0/TS),c1=(int)((m->x1+96)/TS);
@@ -493,15 +504,25 @@ static void gen(int lv){
  for(int c=14;c<262;c+=7+rnd(5)-d/3)if(flatc(c-3,c+3))addEn(c,(rnd(100)<d*4)?2:0,lv);
  for(int k=0;k<d/3;k++)addEn(272+k*7,0,lv);
  if(lv==2||lv==6||lv==7)for(int i=0;i<ne;i++)if(en[i].type==2&&en[i].x0>=230*TS){en[i]=en[--ne];i--;}
+ /* хард: ещё +19% мобов на свободных ровных местах, не у босса и не у контрольных точек */
+ if(diff==2){int want=(ne*19+50)/100,added=0;encap=96;
+  for(int q=0;q<2000&&added<want&&ne<encap;q++){int c=16+rnd(212),bad=!flatc(c-2,c+2);
+   for(int k=0;k<3;k++)if(c>chkc[k]-8&&c<chkc[k]+8)bad=1;
+   for(int i=0;i<ne;i++)if(fabsf(en[i].x-(float)(c*TS))<(q<1000?3*TS:TS))bad=1;
+   if(bad)continue;int type=ne?en[rnd(ne)].type:0;addEn(c,type==1?0:type,lv);added++;}
+  encap=60;}
  total=0;for(int y=0;y<LH;y++)for(int c=0;c<LW;c++)if(L[y][c]=='o')total++;}
+static int diffhp(int h){if(diff==0){h=(h*35+50)/100;return h<2?2:h;}return diff==2?(h*115+50)/100:h;}
+/* интервал стрельбы: на мирной стреляет на 65% реже, на харде на 15% чаще */
+static int diffiv(int iv){return diff==0?iv*100/35:diff==2?iv*100/115:iv;}
 static void reset(void){gen(cur);memset(pt,0,sizeof pt);memset(pj,0,sizeof pj);memset(fg,0,sizeof fg);
  php=1+up[0];pinv=0;dj=1;gain=0;mobc=0;lives=5;chkr=-1;standing=-1;cpT=0;
  px=64;py=13*TS-28;vx=vy=0;face=1;score=0;dead=0;won=0;winT=0;banner=0;
- B*b=&bs;memset(b,0,sizeof*b);b->type=bossid(cur);b->kind=BK[b->type];b->hp=b->mhp=bosshp(cur);b->x=(float)(BR*TS-48-60);b->y=(float)(b->kind==3?356:372);b->vx=-1;b->alive=1;
- b->spd=fminf(BS[b->type]*1.3f+0.05f*cur,3.2f);b->ft=cur==7?180:120;hcharge=up[7];planUsed=0;haveSafe=0;memset(fxs,0,sizeof fxs);memset(pf,0,sizeof pf);snapshot();}
+ B*b=&bs;memset(b,0,sizeof*b);b->type=bossid(cur);b->kind=BK[b->type];b->hp=b->mhp=diffhp(bosshp(cur));b->x=(float)(BR*TS-48-60);b->y=(float)(b->kind==3?356:372);b->vx=-1;b->alive=1;
+ b->spd=fminf(BS[b->type]*1.3f+0.05f*cur,3.2f);b->ft=diffiv(cur==7?180:120);hcharge=up[7];planUsed=0;haveSafe=0;memset(fxs,0,sizeof fxs);memset(pf,0,sizeof pf);snapshot();}
 static void respawn(void){php=1+up[0];pinv=90;dj=1;vx=vy=0;standing=-1;memset(pj,0,sizeof pj);memset(fg,0,sizeof fg);
  px=(chkr>=0)?(float)(chkc[chkr]*TS+4):64.f;py=13*TS-28;dead=0;
- B*b=&bs;if(b->alive&&b->awake){b->awake=0;b->hp=b->mhp;b->x=(float)(BR*TS-48-60);b->vx=-1;b->inv=0;b->t=0;b->ft=cur==7?180:120;}haveSafe=0;snapshot();}
+ B*b=&bs;if(b->alive&&b->awake){b->awake=0;b->hp=b->mhp;b->x=(float)(BR*TS-48-60);b->vx=-1;b->inv=0;b->t=0;b->ft=diffiv(cur==7?180:120);}haveSafe=0;snapshot();}
 static void pickvar(int n){LARGE_INTEGER t;QueryPerformanceCounter(&t);int r=(int)((unsigned)(t.QuadPart/997+rand()+tick)&0x7fffffff);
  /* не повторяем вариант, который был в прошлый раз */
  lvar=lvprev[n%10]?(lvprev[n%10]-1+1+r%(LVARS-1))%LVARS:r%LVARS;lvprev[n%10]=lvar+1;}
@@ -535,7 +556,7 @@ static void bossupd(void){B*b=&bs;if(!b->alive)return;
  if(b->x<lo){b->x=lo;dir=1;}if(b->x>hi){b->x=hi;dir=-1;}b->vx=dir;
  if(b->kind==1){if(b->y>=372&&b->t%70==0)b->vy=-9.5f;b->vy+=0.5f;b->y+=b->vy;if(b->y>=372){b->y=372;b->vy=0;}}
  else if(b->kind==3)b->y=356+sinf(b->t*.07f)*16;else b->y=372;
- if(--b->ft<=0){int iv=150-9*cur-(b->mhp-b->hp)*3;if(iv<48)iv=48;if(cur==2)iv=iv*3/2;if(cur==7)iv=180;b->ft=iv;int n=1+(cur>=4)+(cur>=8);
+ if(--b->ft<=0){int iv=150-9*cur-(b->mhp-b->hp)*3;if(iv<48)iv=48;if(cur==2)iv=iv*3/2;if(cur==7)iv=180;b->ft=diffiv(iv);int n=1+(cur>=4)+(cur>=8);
   for(int k=0;k<n;k++)for(int q=0;q<24;q++)if(pj[q].life<=0){Pj*p=&pj[q];p->x=b->x+24;p->y=b->y+20;float sd=px>b->x?1.f:-1.f;
    p->vx=sd*(2.6f+0.15f*cur)*(1.f-0.18f*k);p->arc=(b->kind!=3);p->vy=p->arc?-5.5f-k*1.5f:(k-(n-1)*.5f)*0.9f;p->life=300;p->ox=p->x;p->oy=p->y;break;}
   play(S_STOMP);}
@@ -583,8 +604,8 @@ static void updplay(void){
    else if(wall||pit)e->vx=-e->vx;else e->x=nx;}
   if(px+24>e->x&&px<e->x+28&&py+28>e->y&&py<e->y+20){
    int top=(vy>0&&py+28<e->y+14);
-   if(top&&(e->type!=2||hcharge>0)){float ex=e->x+14,ey=e->y+10;killEn(e);vy=-8;if(up[8])waveAt(ex,ey,90.f+55.f*up[8]);}
-   else hurt();}}
+   if(top&&(diff==0||e->type!=2||hcharge>0)){float ex=e->x+14,ey=e->y+10;killEn(e);vy=-8;if(up[8])waveAt(ex,ey,90.f+55.f*up[8]);}
+   else if(diff!=0)hurt();}}
  for(int q=0;q<24;q++)if(pj[q].life>0){Pj*p=&pj[q];p->x+=p->vx;p->y+=p->vy;if(p->arc)p->vy+=0.22f;p->life--;
   if(solid((int)(p->x/TS),(int)(p->y/TS))||p->y>LH*TS)p->life=0;
   else if(px+24>p->x-6&&px<p->x+6&&py+28>p->y-6&&py<p->y+6){p->life=0;hurt();}}
@@ -618,7 +639,7 @@ static void applysize(void){int sm=modes[scr];int sw=GetSystemMetrics(SM_CXSCREE
   SetWindowLongW(hwg,GWL_STYLE,st|WS_VISIBLE);SetWindowPos(hwg,HWND_TOP,x,y,ww,wh,SWP_FRAMECHANGED|SWP_SHOWWINDOW);}
  layout();RECT c;GetClientRect(hwg,&c);PatBlt(gdc,0,0,c.right,c.bottom,BLACKNESS);}
 static void setscr(int i){if(i<0||i>=nm)return;if(modes[i])lastw=i;scr=i;applysize();save();}
-static void resetprog(void){if(devOn)toggleDev();unl=1;memset(best,0,sizeof best);coins=0;memset(up,0,sizeof up);skinown=0;skinsel=0;sel=0;save();toast=140;toastT=L"Прогресс сброшен";}
+static void resetprog(void){if(devOn)toggleDev();for(int k=0;k<3;k++){dunl[k]=1;memset(dbest[k],0,sizeof dbest[k]);}unl=1;memset(best,0,sizeof best);coins=0;memset(up,0,sizeof up);skinown=0;skinsel=0;sel=0;save();toast=140;toastT=L"Прогресс сброшен";}
 /* title screen */
 static void trect(int i,int*x,int*y,int*w,int*h){int t=MOY;*w=260;*h=40;
  switch(i){case 0:*x=VW/2-130;*y=t+322;break;case 1:*x=VW/2-130;*y=t+368;break;case 2:*x=VW/2-130;*y=t+414;break;case 6:*x=VW/2+138;*y=t+322;*w=160;break;
@@ -639,15 +660,20 @@ static void updtitle(void){
  if(mmove){for(int i=0;i<7;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);if(inr(x,y,w,h))tfocus=i;}mmove=0;}
  if(mclick){for(int i=0;i<7;i++){int x,y,w,h;trect(i,&x,&y,&w,&h);if(inr(x,y,w,h)){tfocus=i;mclick=0;titleact(i);return;}}mclick=0;}}
 /* level select */
+static void setdiff(int n){if(n==diff)return;int*u=devOn?&sv_unl:&unl,*b=devOn?sv_best:best;
+ dunl[diff]=*u;memcpy(dbest[diff],b,sizeof best);diff=n;*u=dunl[n];memcpy(b,dbest[n],sizeof best);
+ if(sel>unl-1)sel=unl-1;save();}
 static void updmenu(void){
  if(pr[VK_ESCAPE]){toTitle();return;}
  if(pr[VK_RIGHT]&&sel<9)sel++;if(pr[VK_LEFT]&&sel>0)sel--;if(pr[VK_UP]&&sel>=5)sel-=5;if(pr[VK_DOWN]&&sel<5)sel+=5;
  if(pr['S']){prevState=ST_MENU;state=ST_SHOP;tab=0;shsel=0;return;}
+ if(pr[VK_TAB])setdiff((diff+1)%3);
  if((pr[VK_RETURN]||pr[VK_SPACE])&&sel<unl){startlevel(sel);return;}
  if(mmove){for(int i=0;i<10;i++)if(inr(CX(i),CY(i),104,96))sel=i;mmove=0;}
  if(mclick){
   if(inr(14,14,120,38)){toTitle();mclick=0;return;}
   if(inr(144,14,130,38)){prevState=ST_MENU;state=ST_SHOP;tab=0;shsel=0;mclick=0;return;}
+  for(int i=0;i<3;i++)if(inr(VW/2-235+i*160,MOY+376,150,36)){setdiff(i);mclick=0;return;}
   for(int i=0;i<10;i++)if(inr(CX(i),CY(i),104,96)){sel=i;if(i<unl){startlevel(i);return;}}mclick=0;}}
 /* shop */
 static int price(int i){return up[i]<IT[i].mx?IT[i].p[up[i]]:-1;}
@@ -942,6 +968,7 @@ static void drawmenu(HDC d){drawbg(d);wchar_t b[128];
   if(best[i]>0){star(d,X+86,Y+14,11,RGB(255,215,0));spr(d,&gem,X+3,Y+70);wsprintfW(b,L"%d",best[i]-1);txt(d,fS,X+30,Y+73,b,RGB(255,255,255));}}
  if(sel<unl){wchar_t q[64];lvname(sel,q,0);wsprintfW(b,tr(L"Уровень %d — %s"),sel+1,q);ctext(d,fM,VW/2,MOY+312,b,RGB(255,255,255));lvname(sel,q,1);wsprintfW(b,tr(L"Босс: %s"),q);ctext(d,fS,VW/2,MOY+344,b,RGB(255,220,120));}
  else{ctext(d,fM,VW/2,MOY+312,L"Закрыто",RGB(200,200,215));ctext(d,fS,VW/2,MOY+344,L"Пройди предыдущий уровень, чтобы открыть",RGB(255,220,120));}
+ {static const wchar_t*dn[3]={L"Мирная",L"Средняя",L"Хард"};for(int i=0;i<3;i++)btn(d,VW/2-235+i*160,MOY+376,150,36,dn[i],i==diff,1);}
  ctext(d,fS,VW/2,MOY+440,L"Стрелки / мышь — выбор · Enter — играть · Esc — назад",RGB(190,200,230));}
 static void drawshop(HDC d){drawbg(d);wchar_t b[96];
  ctext(d,fM,VW/2,MOY+10,L"Магазин",RGB(255,215,0));drawcoins(d);
