@@ -159,7 +159,7 @@ static const wchar_t*TR[][2]={
  {L"Купить 75",L"Купити 75"},
  {L"←→ вкладки · ↑↓ выбор · Enter — купить/выбрать · Esc — назад",L"←→ вкладки · ↑↓ вибір · Enter — купити/вибрати · Esc — назад"},
  {L"Настройки",L"Налаштування"},
- {L"версия 11.4",L"версія 11.3"},
+ {L"версия 11.5",L"версія 11.3"},
  {L"Экран",L"Екран"},
  {L"Частота",L"Частота"},
  {L"Громкость музыки",L"Гучність музики"},
@@ -208,7 +208,7 @@ static float A=1.f,ppx,ppy,lsx,lsy;
 static HDC mdc;static HBITMAP bbm;
 static char L[LH][LW+1];
 static float px,py,vx,vy;static int onground,face=1,score,total,dead,won,tick,mute,state,cur,sel,unl=1,best[10],vol=7,winT,banner,volT;
-typedef struct{float x,y,vx,x0,y0,ox,oy;int alive,type,t,fall;float fvy;}E;static E en[96];static int ne,encap=60;
+typedef struct{float x,y,vx,x0,y0,ox,oy;int alive,type,t,fall;float fvy;int peace;}E;static E en[96];static int ne,encap=60;
 /* сложность: 0 мирная, 1 средняя, 2 хард */
 static int diff=1;
 /* у каждой сложности свои открытые уровни и рекорды; здесь лежат неактивные.
@@ -222,6 +222,7 @@ typedef struct{float x,y,vx,vy;int life;COLORREF c;}Pt;static Pt pt[200];
 typedef struct{float x,y,vx,vy,spd,ox,oy;int hp,mhp,inv,t,alive,awake,kind,type,ft;}B;static B bs;
 typedef struct{HBITMAP b;int w,h;}Spr;
 static HDC sdc,gdc;static HWND hwg;static HBITMAP skybm,menubm,hdef;static HFONT fB,fM,fS,fT,fX,fP;
+static Spr rblob[12][2][2];
 static Spr hero[2][3],blob[2][2],gem,tDirt,tGrass,tBrick;
 static COLORREF eP,eL,eD;
 static int mx,my,mdown,mclick,mmove,msave,pr[256],kd[256];
@@ -329,6 +330,10 @@ static void mksky(void){const Th*h=&cth;if(skybm)DeleteObject(skybm);skybm=Creat
 static void theme(int lv){cth=thfor(lv);const Th*h=&cth;const char**es[2]={e0,e1};SelectObject(sdc,hdef);
  eP=h->ep;eL=h->eh;eD=h->ed;
  for(int f=0;f<2;f++)for(int i=0;i<2;i++){if(blob[f][i].b)DeleteObject(blob[f][i].b);blob[f][i]=mk(es[i],14,10,2,f);}
+ /* радужные кадры мирных мобов */
+ {static const COLORREF rc[12]={RGB(240,60,60),RGB(245,130,40),RGB(245,200,40),RGB(180,220,40),RGB(70,200,70),RGB(40,200,150),RGB(40,200,220),RGB(50,140,240),RGB(90,90,235),RGB(150,80,230),RGB(215,70,210),RGB(240,65,135)};
+  for(int c=0;c<12;c++){eP=rc[c];eL=br(rc[c],60);eD=br(rc[c],-70);for(int f=0;f<2;f++)for(int i=0;i<2;i++){if(rblob[c][f][i].b)DeleteObject(rblob[c][f][i].b);rblob[c][f][i]=mk(es[i],14,10,2,f);}}
+  eP=h->ep;eL=h->eh;eD=h->ed;}
  if(tDirt.b)DeleteObject(tDirt.b);if(tGrass.b)DeleteObject(tGrass.b);if(tBrick.b)DeleteObject(tBrick.b);
  tDirt=tile(0,h);tGrass=tile(1,h);tBrick=tile(2,h);
  mksky();}
@@ -517,6 +522,8 @@ static void gen(int lv){
    for(int i=0;i<ne;i++)if(fabsf(en[i].x-(float)(c*TS))<(q<1000?3*TS:TS))bad=1;
    if(bad)continue;int type=ne?en[rnd(ne)].type:0;addEn(c,type==1?0:type,lv);added++;}
   encap=60;}
+ /* мирная: каждый второй моб радужный и не наносит урон, боссы не меняются */
+  if(diff==0)for(int i=0;i<ne;i+=2)en[i].peace=1;
  total=0;for(int y=0;y<LH;y++)for(int c=0;c<LW;c++)if(L[y][c]=='o')total++;}
 static int diffhp(int h){if(diff==0){h=(h*35+50)/100;return h<2?2:h;}return diff==2?(h*115+50)/100:h;}
 /* интервал стрельбы: на мирной стреляет на 65% реже, на харде на 15% чаще */
@@ -610,8 +617,8 @@ static void updplay(void){
    else if(wall||pit)e->vx=-e->vx;else e->x=nx;}
   if(px+24>e->x&&px<e->x+28&&py+28>e->y&&py<e->y+20){
    int top=(vy>0&&py+28<e->y+14);
-   if(top&&(diff==0||e->type!=2||hcharge>0)){float ex=e->x+14,ey=e->y+10;killEn(e);vy=-8;if(up[8])waveAt(ex,ey,90.f+55.f*up[8]);}
-   else if(diff!=0)hurt();}}
+   if(top&&(e->peace||e->type!=2||hcharge>0)){float ex=e->x+14,ey=e->y+10;killEn(e);vy=-8;if(up[8])waveAt(ex,ey,90.f+55.f*up[8]);}
+   else if(!e->peace)hurt();}}
  for(int q=0;q<24;q++)if(pj[q].life>0){Pj*p=&pj[q];p->x+=p->vx;p->y+=p->vy;if(p->arc)p->vy+=0.22f;p->life--;
   if(solid((int)(p->x/TS),(int)(p->y/TS))||p->y>LH*TS)p->life=0;
   else if(px+24>p->x-6&&px<p->x+6&&py+28>p->y-6&&py<p->y+6){p->life=0;hurt();}}
@@ -919,8 +926,8 @@ static void drawplay(HDC scr_){HDC d=scr_;
   for(int i=0;i<36;i+=3){int w=(int)(sinf(tick*.15f+i*.2f)*3);rect(d,X+5+i,6*TS+4+w+i/6,3,22-i/3,RGB(230,50,70));}}
  for(int i=0;i<ne;i++)if(en[i].alive){E*e=&en[i];int X=(int)LP(e->ox,e->x)-ox,Y=(int)LP(e->oy,e->y);if(X<-60||X>VW+60)continue;
   if(e->type==1){int fl=((e->t/5)%2)*5;ell(d,X-9,Y-4+fl,14,9,RGB(235,240,255));ell(d,X+23,Y-4+fl,14,9,RGB(235,240,255));}
-  spr(d,&blob[e->vx>0][(tick/10)%2],X,Y);
-  if(e->type==2)for(int k=0;k<3;k++)poly3(d,X+2+k*9,Y+1,X+7+k*9,Y-9,X+12+k*9,Y+1,RGB(225,228,240));}
+  spr(d,e->peace?&rblob[(e->t/6)%12][e->vx>0][(tick/10)%2]:&blob[e->vx>0][(tick/10)%2],X,Y);
+  if(e->type==2&&!e->peace)for(int k=0;k<3;k++)poly3(d,X+2+k*9,Y+1,X+7+k*9,Y-9,X+12+k*9,Y+1,RGB(225,228,240));}
  if(bs.alive){int bx_=(int)LP(bs.ox,bs.x)-ox,by_=(int)LP(bs.oy,bs.y);
   if(!(bs.inv&&(bs.inv/4)%2))drawBossL(d,cur%10,bx_,by_,bs.vx>0?1:-1,bs.t);
   if(bs.awake){int Y=by_-14;for(int i=0;i<bs.mhp;i++)rect(d,bx_+i*(48/bs.mhp),Y,48/bs.mhp-1,5,i<bs.hp?RGB(80,220,80):RGB(70,40,40));}}
@@ -999,7 +1006,7 @@ static void drawshop(HDC d){drawbg(d);wchar_t b[96];
  btn(d,VW/2-90,MOY+426,180,38,L"Назад",0,0);
  ctext(d,fX,VW/2,MOY+466,L"←→ вкладки · ↑↓ выбор · Enter — купить/выбрать · Esc — назад",RGB(170,180,215));}
 static void drawset(HDC d){drawbg(d);wchar_t b[64];
- ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));btn(d,VW-144,10,130,36,L"",setfocus==-1,1);ctext(d,fS,VW-79,18+pressDy,lang?L"Мова: UA":L"Язык: RU",RGB(255,255,255));txt(d,fX,10,10,L"версия 11.4",RGB(255,255,255));
+ ctext(d,fB,VW/2,MOY+4,L"Настройки",RGB(255,215,0));btn(d,VW-144,10,130,36,L"",setfocus==-1,1);ctext(d,fS,VW-79,18+pressDy,lang?L"Мова: UA":L"Язык: RU",RGB(255,255,255));txt(d,fX,10,10,L"версия 11.5",RGB(255,255,255));
  static const wchar_t*lab[5]={L"Экран",L"Частота",L"Громкость музыки",L"Никнейм",L"Приближение"};static const int ly[5]={82,142,202,254,306};
  for(int i=0;i<5;i++){if(setfocus==i)txt(d,fM,MOX+8,MOY+ly[i]-8,L"›",RGB(255,215,0));txt(d,fS,MOX+30,MOY+ly[i],lab[i],RGB(255,255,255));}
  for(int i=0;i<nm;i++){wchar_t tmp[32];if(modes[i]==0)wsprintfW(tmp,tr(L"Весь экран"));else if(modes[i]==1920)wsprintfW(tmp,L"1920×1080");else wsprintfW(tmp,L"%d×%d",BW*modes[i]/100,BH*modes[i]/100);btn(d,sbx(i),MOY+74,bw(i),34,tmp,i==scr,1);}
